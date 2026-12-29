@@ -237,7 +237,7 @@ export function AppShell() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col px-4 py-8 outline-none sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col px-4 py-3 outline-none sm:px-6 sm:py-6 lg:px-8 lg:py-8"
         >
           <Outlet />
         </main>

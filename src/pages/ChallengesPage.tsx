@@ -104,6 +104,7 @@ export function ChallengesPage() {
   const [nextEnabledAt, setNextEnabledAt] = useState(0)
 
   const nextActionRef = useRef<HTMLButtonElement | null>(null)
+  const submitRef = useRef<HTMLButtonElement | null>(null)
   const flipTimerRef = useRef<number | null>(null)
   const focusTimerRef = useRef<number | null>(null)
 
@@ -228,11 +229,12 @@ export function ChallengesPage() {
 
   const justSolved = feedback?.type === 'success'
   const showSolvedBanner = justSolved
+  const showMergedTape = useLetterCells && revealState === 'cipher'
 
   return (
-    <div className="flex flex-col gap-3 animate-cq-enter sm:gap-4">
+    <div className="flex flex-col gap-2.5 animate-cq-enter sm:gap-4">
       {/* Compact Header & Progress */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5 sm:gap-2">
         <div className="flex items-baseline justify-between gap-4">
           <h1 className="text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground sm:text-[24px]">
             Challenges
@@ -281,7 +283,7 @@ export function ChallengesPage() {
                 }
               }}
               className={cn(
-                'relative flex min-h-9 shrink-0 items-center gap-2 rounded-t-[6px] pb-2 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'relative flex min-h-8 shrink-0 items-center gap-2 rounded-t-[6px] pb-1.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:pb-2',
                 isActive
                   ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
                   : 'text-muted-foreground hover:text-foreground',
@@ -298,7 +300,7 @@ export function ChallengesPage() {
       </div>
 
       {/* Mobile horizontal level strip */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
         {tierChallenges.map((item, idx) => {
           const solved = completedSet.has(item.id)
           const active = idx === levelIdx
@@ -309,7 +311,7 @@ export function ChallengesPage() {
               onClick={() => goToLevel(idx)}
               aria-current={active ? 'true' : undefined}
               className={cn(
-                'flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-2.5 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-2 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:px-2.5',
                 active
                   ? 'border-foreground bg-raised font-medium text-foreground'
                   : solved
@@ -358,10 +360,10 @@ export function ChallengesPage() {
         </aside>
 
         {/* Centred Puzzle Column */}
-        <section className="mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-4">
+        <section className="mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-3 sm:gap-4">
           {/* 1. Level and points, 2. Title, 3. One-line briefing */}
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-muted-foreground">
+          <div className="flex flex-col gap-0.5 sm:gap-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[14px] text-muted-foreground">
               <span className="tabular-nums">
                 Level {challenge.level} of {tierChallenges.length}
               </span>
@@ -379,75 +381,109 @@ export function ChallengesPage() {
                 </>
               )}
             </div>
-            <h2 className="text-[20px] font-semibold leading-[1.25] text-foreground sm:text-[24px]">
+            <h2 className="text-[20px] font-semibold leading-[1.2] text-foreground sm:text-[24px]">
               {challenge.title}
             </h2>
-            <p className="max-w-[66ch] text-[15px] leading-[1.5] text-muted-foreground sm:text-[16px]">
+            <p className="max-w-[66ch] text-[14px] leading-[1.4] text-muted-foreground sm:text-[16px] sm:leading-[1.5]">
               {challenge.briefing}
             </p>
           </div>
 
-          {/* 4. Paper Tape */}
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[14px] text-muted-foreground">
-                {state.settings.showMetadata
-                  ? `${challenge.encryptedMessage.length} chars · ${getUtf8ByteLength(challenge.encryptedMessage)} B`
-                  : 'Intercepted message'}
-              </span>
-              <div className="flex items-center gap-2">
-                <CopyButton
-                  value={challenge.encryptedMessage}
-                  label="Copy"
-                  toastMessage="Ciphertext copied"
-                  variant="ghost"
-                  size="sm"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={sendToDecryptLab}
-                >
-                  <UnlockIcon data-icon="inline-start" />
-                  Open in Lab
-                </Button>
-              </div>
-            </div>
-            <CipherTape
-              ciphertext={challenge.encryptedMessage}
-              plaintext={challenge.solution}
-              revealState={revealState}
-              solved={isCurrentSolved}
-              shakeKey={feedback?.type === 'error' ? shakeKey : 0}
-            />
-          </div>
-
-          {/* 5. Answer */}
-          <form onSubmit={handleFormSubmit} className="flex flex-col gap-3">
-            {useLetterCells ? (
+          {/* 4 & 5. Tape + Answer */}
+          <form onSubmit={handleFormSubmit} className="flex flex-col gap-2.5 sm:gap-3">
+            {/* Single-input puzzles show separate CipherTape above the input */}
+            {!useLetterCells && (
               <div className="flex flex-col gap-2">
-                <LetterAnswerInput
-                  id="challenge-answer"
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[14px] text-muted-foreground">
+                    {state.settings.showMetadata
+                      ? `${challenge.encryptedMessage.length} chars · ${getUtf8ByteLength(challenge.encryptedMessage)} B`
+                      : 'Intercepted message'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <CopyButton
+                      value={challenge.encryptedMessage}
+                      label="Copy"
+                      toastMessage="Ciphertext copied"
+                      variant="ghost"
+                      size="sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={sendToDecryptLab}
+                    >
+                      <UnlockIcon data-icon="inline-start" />
+                      Open in Lab
+                    </Button>
+                  </div>
+                </div>
+                <CipherTape
                   ciphertext={challenge.encryptedMessage}
-                  label={`Decoded answer for ${challenge.title}, ${editableCount} letters`}
-                  letters={letters}
-                  onLettersChange={(next) => {
-                    setLetters(next)
-                    if (feedback?.type === 'error') setFeedback(null)
-                  }}
-                  onSubmit={submitValue}
-                  invalid={feedback?.type === 'error'}
-                  success={feedback?.type === 'success'}
+                  plaintext={challenge.solution}
+                  revealState={revealState}
+                  solved={isCurrentSolved}
                   shakeKey={feedback?.type === 'error' ? shakeKey : 0}
-                  disabled={justSolved}
                 />
-                {challenge.verification.kind === 'caesar' && !justSolved && (
-                  <CaesarShiftStrip />
+              </div>
+            )}
+
+            {/* Letter-by-letter puzzles merge ciphertext + cells directly on the paper tape */}
+            {useLetterCells && (
+              <div className="flex flex-col gap-2">
+                {showMergedTape ? (
+                  <LetterAnswerInput
+                    id="challenge-answer"
+                    variant="tape"
+                    ciphertext={challenge.encryptedMessage}
+                    label={`Decoded answer for ${challenge.title}, ${editableCount} letters`}
+                    letters={letters}
+                    onLettersChange={(next) => {
+                      setLetters(next)
+                      if (feedback?.type === 'error') setFeedback(null)
+                    }}
+                    onSubmit={submitValue}
+                    invalid={feedback?.type === 'error'}
+                    success={feedback?.type === 'success'}
+                    shakeKey={feedback?.type === 'error' ? shakeKey : 0}
+                    disabled={justSolved}
+                    onCellFocus={(el) => {
+                      el?.scrollIntoView({ block: 'nearest' })
+                      submitRef.current?.scrollIntoView({ block: 'nearest' })
+                    }}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <CipherTape
+                      ciphertext={challenge.encryptedMessage}
+                      plaintext={challenge.solution}
+                      revealState={revealState}
+                      solved={isCurrentSolved}
+                    />
+                    {isCurrentSolved && !justSolved && (
+                      <div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setLetters(Array(editableCount).fill(''))
+                            setRevealState('cipher')
+                          }}
+                        >
+                          Replay puzzle
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="flex flex-col gap-2">
+            )}
+
+            {/* Single text field for non-1-to-1 ciphers */}
+            {!useLetterCells && (
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="challenge-answer" className="text-[14px] font-medium text-foreground">
                   Your answer
                 </Label>
@@ -472,26 +508,58 @@ export function ChallengesPage() {
               </div>
             )}
 
-            {/* 6. Actions & inline feedback */}
+            {/* 6. Submit + compact secondary actions (Copy / Open in Lab on letter puzzles) */}
             {!showSolvedBanner && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" size="default">
-                  Submit
-                </Button>
-                {feedback?.type === 'error' && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="flex min-w-0 flex-1 items-start gap-2.5 border-l-2 border-error bg-error/10 px-3 py-2 text-[14px]"
-                  >
-                    <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-error" aria-hidden="true" />
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-medium text-error">{feedback.title}</span>
-                      <span className="text-foreground">{feedback.detail}</span>
-                    </div>
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button ref={submitRef} type="submit" size="default">
+                    Submit
+                  </Button>
+                  {useLetterCells && (
+                    <>
+                      <CopyButton
+                        value={challenge.encryptedMessage}
+                        label="Copy"
+                        toastMessage="Ciphertext copied"
+                        variant="ghost"
+                        size="sm"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={sendToDecryptLab}
+                      >
+                        <UnlockIcon data-icon="inline-start" />
+                        Open in Lab
+                      </Button>
+                    </>
+                  )}
+                </div>
+                {useLetterCells && state.settings.showMetadata && (
+                  <span className="hidden text-[14px] text-muted-foreground tabular-nums sm:inline">
+                    {challenge.encryptedMessage.length} chars · {getUtf8ByteLength(challenge.encryptedMessage)} B
+                  </span>
                 )}
               </div>
+            )}
+
+            {feedback?.type === 'error' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex min-w-0 items-start gap-2.5 border-l-2 border-error bg-error/10 px-3 py-2 text-[14px]"
+              >
+                <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-error" aria-hidden="true" />
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium text-error">{feedback.title}</span>
+                  <span className="text-foreground">{feedback.detail}</span>
+                </div>
+              </div>
+            )}
+
+            {useLetterCells && challenge.verification.kind === 'caesar' && showMergedTape && !justSolved && (
+              <CaesarShiftStrip />
             )}
           </form>
 

@@ -16,10 +16,13 @@ interface LetterAnswerInputProps {
   letters: string[]
   onLettersChange: (nextLetters: string[]) => void
   onSubmit: () => void
+  variant?: 'tape' | 'dark'
   invalid?: boolean
   success?: boolean
   shakeKey?: number
   disabled?: boolean
+  onCellFocus?: (el: HTMLElement | null) => void
+  className?: string
 }
 
 export function LetterAnswerInput({
@@ -29,10 +32,13 @@ export function LetterAnswerInput({
   letters,
   onLettersChange,
   onSubmit,
+  variant = 'tape',
   invalid = false,
   success = false,
   shakeKey = 0,
   disabled = false,
+  onCellFocus,
+  className,
 }: LetterAnswerInputProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const slots = useMemo(() => buildLetterSlots(ciphertext), [ciphertext])
@@ -48,13 +54,18 @@ export function LetterAnswerInput({
   const [focused, setFocused] = useState(false)
 
   const clampedPos = editableCount > 0 ? Math.min(Math.max(0, activePos), editableCount - 1) : 0
+  const isTape = variant === 'tape'
 
   const focusCell = (editableIdx: number, el?: HTMLElement | null) => {
     if (disabled) return
     const next = Math.min(Math.max(0, editableIdx), Math.max(0, editableCount - 1))
     setActivePos(next)
     inputRef.current?.focus({ preventScroll: true })
-    el?.scrollIntoView({ block: 'nearest' })
+    if (onCellFocus) {
+      onCellFocus(el ?? null)
+    } else {
+      el?.scrollIntoView({ block: 'nearest' })
+    }
   }
 
   const setLetterAt = (pos: number, char: string) => {
@@ -131,14 +142,12 @@ export function LetterAnswerInput({
 
     if (alphaOnly === currentAlpha) return
 
-    // Single character added via mobile keyboard
     if (alphaOnly.length === currentAlpha.length + 1) {
       const addedChar = alphaOnly[alphaOnly.length - 1]
       setLetterAt(clampedPos, addedChar)
       return
     }
 
-    // Single character deleted via mobile backspace
     if (alphaOnly.length === currentAlpha.length - 1 && alphaOnly.length < currentAlpha.length) {
       const res = applyBackspaceToLetters(letters, clampedPos)
       onLettersChange(res.letters)
@@ -146,7 +155,6 @@ export function LetterAnswerInput({
       return
     }
 
-    // Multi-character input (autofill, voice dictation, fill(), swipe word)
     const pasted = applyPasteToLetters(editableCount, Array(editableCount).fill(''), 0, raw)
     onLettersChange(pasted.letters)
     setActivePos(pasted.nextPos)
@@ -162,85 +170,96 @@ export function LetterAnswerInput({
     setActivePos(res.nextPos)
   }
 
-  // Slightly narrower cells when the longest word is >= 8 letters so long words stay on-screen at 360px/390px.
-  const cellWidthClass = maxWordLen >= 8 ? 'w-[30px] sm:w-9' : 'w-9 sm:w-10'
+  // Slightly narrower cells when the longest word is >= 8 letters so long words stay intact on 360px/390px.
+  const cellWidthClass = maxWordLen >= 8 ? 'w-[29px] sm:w-9' : 'w-9 sm:w-10'
+  const cipherFontClass =
+    maxWordLen >= 8
+      ? 'text-[18px] sm:text-[22px]'
+      : isTape
+        ? 'text-[20px] sm:text-[26px]'
+        : 'text-[14px]'
 
-  return (
-    <div className="relative flex flex-col gap-2">
-      {/* Single screen-reader-visible input backing the visual cell grid */}
-      <input
-        ref={inputRef}
-        id={id}
-        type="text"
-        value={fullAnswer}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        aria-label={label}
-        aria-invalid={invalid}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="characters"
-        spellCheck={false}
-        inputMode="text"
-        enterKeyHint="done"
-        disabled={disabled}
-        className="sr-only"
-      />
-
-      {/* Visual word-wrapped letter cells */}
-      <div
-        key={shakeKey}
-        aria-hidden="true"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) focusCell(clampedPos)
-        }}
-        className={cn(
-          'flex flex-wrap items-start gap-x-4 gap-y-3 rounded-[6px] py-1',
-          shakeKey > 0 && 'animate-cq-shake',
-        )}
-      >
-        {words.map((token, tokenIdx) => {
-          if (token.type === 'space') return null
-          return (
-            <div key={tokenIdx} className="inline-flex max-w-full flex-wrap items-end gap-1">
-              {token.slots.map((slot) => {
-                if (!slot.isEditable) {
-                  return (
-                    <div
-                      key={slot.index}
-                      className="flex flex-col items-center gap-1"
-                    >
-                      <span className="font-mono text-[14px] leading-none text-muted-foreground">
-                        {slot.cipherChar}
-                      </span>
-                      <span className="flex h-11 w-5 items-center justify-center font-mono text-[16px] font-medium text-muted-foreground">
-                        {slot.fixedChar}
-                      </span>
-                    </div>
-                  )
-                }
-
-                const val = letters[slot.editableIndex] ?? ''
-                const isActive = focused && slot.editableIndex === clampedPos
-
+  const grid = (
+    <div
+      key={shakeKey}
+      aria-hidden="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) focusCell(clampedPos)
+      }}
+      className={cn(
+        'flex flex-wrap items-start gap-x-4 gap-y-2.5 sm:gap-y-3',
+        !isTape && 'rounded-[6px] py-1',
+        shakeKey > 0 && 'animate-cq-shake',
+      )}
+    >
+      {words.map((token, tokenIdx) => {
+        if (token.type === 'space') return null
+        return (
+          <div key={tokenIdx} className="inline-flex max-w-full flex-wrap items-end gap-1">
+            {token.slots.map((slot) => {
+              if (!slot.isEditable) {
                 return (
                   <div
                     key={slot.index}
-                    onClick={(e) => focusCell(slot.editableIndex, e.currentTarget)}
-                    className="flex cursor-text flex-col items-center gap-1"
+                    className="flex flex-col items-center gap-1"
                   >
-                    <span className="font-mono text-[14px] leading-none text-muted-foreground">
-                      {slot.cipherChar.toUpperCase()}
-                    </span>
-                    <div
+                    <span
                       className={cn(
-                        'flex h-11 items-center justify-center rounded-[6px] border font-mono text-[18px] font-semibold uppercase transition-colors',
-                        cellWidthClass,
-                        disabled && 'opacity-60',
-                        invalid
+                        'font-mono font-medium leading-none',
+                        cipherFontClass,
+                        isTape ? 'text-[#141A26]' : 'text-muted-foreground',
+                      )}
+                    >
+                      {slot.cipherChar}
+                    </span>
+                    <span
+                      className={cn(
+                        'flex h-11 w-4 items-center justify-center font-mono text-[16px] font-medium',
+                        isTape ? 'text-[#141A26]' : 'text-muted-foreground',
+                      )}
+                    >
+                      {slot.fixedChar}
+                    </span>
+                  </div>
+                )
+              }
+
+              const val = letters[slot.editableIndex] ?? ''
+              const isActive = focused && slot.editableIndex === clampedPos
+
+              return (
+                <div
+                  key={slot.index}
+                  data-cell-index={slot.editableIndex}
+                  data-active-cell={isActive ? 'true' : undefined}
+                  onClick={(e) => focusCell(slot.editableIndex, e.currentTarget)}
+                  className="flex cursor-text flex-col items-center gap-1"
+                >
+                  <span
+                    className={cn(
+                      'font-mono font-medium leading-none',
+                      cipherFontClass,
+                      isTape ? 'text-[#141A26]' : 'text-muted-foreground',
+                    )}
+                  >
+                    {slot.cipherChar}
+                  </span>
+                  <div
+                    className={cn(
+                      'flex h-11 items-center justify-center rounded-[6px] border font-mono text-[18px] font-semibold uppercase transition-colors',
+                      cellWidthClass,
+                      disabled && 'opacity-60',
+                      isTape
+                        ? invalid
+                          ? 'border-2 border-[#A61C28] bg-[#F5F3EB] text-[#141A26]'
+                          : success
+                            ? 'border-2 border-[#0F5C3F] bg-[#F5F3EB] text-[#0F5C3F]'
+                            : isActive
+                              ? 'border-2 border-[#141A26] bg-white text-[#141A26] ring-2 ring-[#141A26] ring-offset-2 ring-offset-[#E9E4D4]'
+                              : val
+                                ? 'border-[#4A5264] bg-[#F5F3EB] text-[#141A26]'
+                                : 'border-[#4A5264] bg-[#F5F3EB] text-[#141A26] hover:border-[#141A26]'
+                        : invalid
                           ? 'border-error bg-error/10 text-foreground'
                           : success
                             ? 'border-solved bg-solved/10 text-solved'
@@ -249,17 +268,61 @@ export function LetterAnswerInput({
                               : val
                                 ? 'border-input bg-surface text-foreground'
                                 : 'border-input bg-canvas text-foreground hover:border-foreground/60',
-                      )}
-                    >
-                      {val}
-                    </div>
+                    )}
+                  >
+                    {val}
                   </div>
-                )
-              })}
-            </div>
-          )
-        })}
-      </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
+
+  const srInput = (
+    <input
+      ref={inputRef}
+      id={id}
+      type="text"
+      value={fullAnswer}
+      onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      aria-label={label}
+      aria-invalid={invalid}
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="characters"
+      spellCheck={false}
+      inputMode="text"
+      enterKeyHint="done"
+      disabled={disabled}
+      className="sr-only"
+    />
+  )
+
+  if (isTape) {
+    return (
+      <figure
+        className={cn('cipher-tape w-full overflow-hidden', className)}
+        aria-label="Intercepted ciphertext with letter answer boxes"
+      >
+        {srInput}
+        <div className="px-3 py-3 sm:px-6 sm:py-4">
+          {grid}
+        </div>
+      </figure>
+    )
+  }
+
+  return (
+    <div className={cn('relative flex flex-col gap-2', className)}>
+      {srInput}
+      {grid}
     </div>
   )
 }
