@@ -1,10 +1,8 @@
 # CipherQuest
 
-**v1.0.0** — Cryptography. Challenges. Intelligence.
-
 Live site: [https://mask3dcoder-cipherquest.netlify.app/](https://mask3dcoder-cipherquest.netlify.app/)
 
-CipherQuest is a client-side cryptography learning platform and challenge workspace. You can solve 50 verified cipher intercepts, encrypt and decrypt messages using the browser's Web Crypto API (`AES-256-GCM`), compare classical ciphers against encodings, and track your local progress without a backend or account.
+CipherQuest is a client-side cryptography learning app built around a night-time cipher desk layout. You can work through 50 cipher and encoding puzzles, encrypt and decrypt messages in the browser using the Web Crypto API (`AES-256-GCM`), compare classical ciphers with encodings, and track your progress locally without an account or backend.
 
 ## Screenshots
 
@@ -16,18 +14,19 @@ CipherQuest is a client-side cryptography learning platform and challenge worksp
 | --- | --- |
 | ![CipherQuest Encryption Lab](docs/screenshots/encryption-lab.png) | ![CipherQuest Cipher Explorer](docs/screenshots/cipher-explorer.png) |
 
-## Features
+## What's inside
 
-- **Cipher Challenges**: 50 verified puzzles split across four tiers: Beginner (5), Intermediate (10), Advanced (15), and Expert (20). Includes hints (`-20%` points), validation feedback, per-tier reset, and a handoff to the Decryption Lab.
-- **Encryption Lab**: Split-pane workspace for `AES-256-GCM` encryption (256-bit key generation, fresh 96-bit CSPRNG IV per message, 128-bit authentication tag) alongside classical ciphers and reversible encodings.
-- **Decryption Lab**: Verifies `CQ1.<iv>.<ciphertext>` payloads fail-closed (wrong keys and tampered bytes return no plaintext) and includes a 25-shift Caesar brute-force table.
-- **Cipher Explorer**: Searchable reference sheet with formulas, key requirements, security limitations, and an inline live sandbox for classical ciphers and encodings.
-- **Leaderboard**: Local standings computed from solved challenges, accuracy, and dynamically unlocked achievements. No fabricated users or server sync.
-- **Learning Centre**: Readable guides covering cryptography fundamentals, Caesar and Vigenère interactive demos, a clean International Morse Code chart, modern `AES-256-GCM`, and a searchable glossary.
-- **Settings & Data**: Operator handle, reduced-motion toggle, grouped hex/binary output toggle, byte/character telemetry toggle, and JSON backup import/export (512 KB cap with schema validation).
-- **Keyboard & Quick Jump**: Press `Ctrl+K` (`Cmd+K` on macOS) to jump to any page, difficulty tier, or algorithm. Includes skip-to-content navigation and roving arrow-key tab selection.
+- **Overview**: First-time visitors get a playable Caesar paper-tape example and a direct button to Level 1. Once you save progress, the page switches to a continue link, per-tier completion bars, recent solves, and an optional local name prompt.
+- **Challenges**: 50 puzzles across four tiers: Beginner (5), Intermediate (10), Advanced (15), and Expert (20). One-to-one letter ciphers (Caesar, Atbash, ROT13, Vigenère) merge answer cells straight into the perforated paper tape, with an optional Caesar shift strip. Morse, binary, hex, transposition, and chained puzzles use a single text field. Hints reveal in two steps (method, then a worked first letter) for a single 20% penalty, stay visible after reload, and carry over when you hand a puzzle to the Decryption Lab.
+- **Encryption Lab**: Four-step flow (choose method, key, message, encrypt) supporting `AES-256-GCM` with generated 256-bit keys and fresh 96-bit random IVs per message, alongside classical ciphers and reversible encodings. Field errors appear next to the input that caused them, and stale output is marked whenever inputs change.
+- **Decryption Lab**: Decrypts `CQ1.<iv>.<ciphertext>` payloads fail-closed (wrong keys and tampered bytes produce no plaintext) and includes a 25-shift Caesar brute-force table. Opening a challenge in the lab keeps a persistent session note and charges the one-time 20% hint penalty if you run Decrypt or Brute-force on that challenge's ciphertext.
+- **Cipher Explorer**: Reference view that leads each method with a live example, then explains how it works, its security limits, and the formula. Includes text labels for security posture and a mobile selector.
+- **Progress**: Local summary (also reachable via `#/leaderboard`) showing solved counts per tier, accuracy, and achievement progress with distinct locked and unlocked states. No fabricated users or global sync.
+- **Learning Centre**: Guides covering cryptography basics, interactive Caesar and Vigenère demos, an International Morse Code chart, `AES-256-GCM`, and a glossary. Lessons include "Try it" links into matching challenges and previous/next lesson navigation.
+- **Settings**: Grouped into Profile (optional local name), Display (reduced motion, grouped hex/binary output, byte/character metadata), and Your data (JSON backup export/import capped at 512 KB, plus a separate confirmed reset with one-click backup export first).
+- **Keyboard and accessibility**: Press `Ctrl+K` (`Cmd+K` on macOS) for quick jump. Includes skip-to-content navigation, roving arrow-key tabs, screen-reader announcements, and reduced-motion support tied to both the OS setting and the in-app toggle. Changing levels moves focus to the new answer input on desktop and to the level heading on touch devices.
 
-## Supported Algorithms
+## Supported algorithms
 
 | Algorithm | Category | Security posture |
 | --- | --- | --- |
@@ -43,7 +42,7 @@ CipherQuest is a client-side cryptography learning platform and challenge worksp
 | Decimal Byte Codes | Encoding | Not encryption |
 | International Morse Code | Signal code | Not encryption |
 
-## Technology Stack
+## Technology stack
 
 - React 19
 - TypeScript
@@ -54,7 +53,7 @@ CipherQuest is a client-side cryptography learning platform and challenge worksp
 - Web Crypto API (`crypto.subtle`, `crypto.getRandomValues`)
 - Vitest 5
 
-## Installation & Local Development
+## Local development
 
 Requires Node.js 22.12+ (or 24+ / 26+).
 
@@ -65,11 +64,11 @@ npm install
 npm run dev
 ```
 
-Available scripts:
+Scripts:
 
 ```bash
 npm run dev       # Start local Vite dev server
-npm test          # Run Vitest suite (72 tests)
+npm test          # Run Vitest suite (152 tests across 8 files)
 npm run lint      # Run ESLint
 npm run build     # Type-check and build production bundle to dist/
 npm run preview   # Preview dist/ locally
@@ -79,20 +78,19 @@ npm run preview   # Preview dist/ locally
 
 ### Netlify
 
-`netlify.toml` configures the build command (`npm run build`), publish directory (`dist`), SPA fallback redirect, immutable caching for `/assets/*`, `must-revalidate` caching for `/` and `/index.html`, and security headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+`netlify.toml` sets the build command (`npm run build`), publish directory (`dist`), SPA fallback redirect, immutable caching for `/assets/*`, `must-revalidate` caching for `/` and `/index.html`, and security headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 ### GitHub Pages
 
-`.github/workflows/static.yml` runs on pushes to `main` using Node 22. It runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`, then deploys `./dist`. The app uses `base: './'` and `HashRouter` so routes work cleanly at both `/` (Netlify) and `/cipherquest/` (GitHub Pages). GitHub Pages does not apply `netlify.toml`, so custom HTTP response headers apply on Netlify only.
+`.github/workflows/static.yml` runs on pushes to `main` using Node 22. It runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`, then deploys `./dist`. The app uses `base: './'` and `HashRouter` so routes work at both `/` (Netlify) and `/cipherquest/` (GitHub Pages). Custom HTTP headers in `netlify.toml` apply on Netlify only.
 
-## Security and Privacy
+## Security and privacy
 
-- All encryption, decryption, and key generation execute locally in the browser through the Web Crypto API.
-- Symmetric keys are never logged to the console or written to `localStorage`. Store keys you want to keep in a dedicated password manager outside the browser.
-- Challenge progress, settings, and leaderboard standings persist strictly in `localStorage` (legacy `currentLevel-*` and `leaderboard` keys migrate automatically).
-- CipherQuest is an educational platform. It does not offer accounts, end-to-end encrypted messaging, or synchronized global rankings.
-- Note: The original single-file HTML version is kept in `cipher/` for historical reference and is excluded from the production bundle.
-- Last verified build checks: 72/72 Vitest tests passed, 0 known `npm audit` vulnerabilities, 0 TypeScript errors, 0 ESLint errors, and 0 horizontal overflow across 24 desktop, tablet, and mobile route checks.
+- Encryption, decryption, and key generation run locally in your browser through the Web Crypto API.
+- Symmetric keys are not logged to the console or saved to `localStorage`. Keep any key you want to reuse outside the browser.
+- Progress, revealed hints, and settings stay in `localStorage` under schema `v3`. Existing `v1`/`v2` backups and legacy `currentLevel-*` keys migrate automatically.
+- CipherQuest is an educational tool. It does not offer accounts, end-to-end encrypted messaging, or shared leaderboards.
+- The original single-file HTML version remains in `cipher/` for reference and is excluded from the production bundle.
 
 ## License
 

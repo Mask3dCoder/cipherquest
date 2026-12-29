@@ -92,7 +92,7 @@ export function OverviewPage() {
           <div className="flex flex-col gap-3">
             <h1
               tabIndex={-1}
-              className="w-fit rounded-[4px] text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-fit text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus:outline-none focus-visible:outline-none"
             >
               Welcome to CipherQuest.
             </h1>
@@ -141,7 +141,7 @@ export function OverviewPage() {
           <div className="flex flex-col gap-2">
             <h1
               tabIndex={-1}
-              className="w-fit rounded-[4px] text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-fit text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus:outline-none focus-visible:outline-none"
             >
               Welcome back{state.operatorName ? `, ${state.operatorName}` : ''}.
             </h1>

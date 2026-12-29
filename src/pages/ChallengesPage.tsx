@@ -43,6 +43,7 @@ import {
   isLetterByLetterCipher,
 } from '@/lib/challengeCells'
 import { buildWrongAnswerFeedback } from '@/lib/challengeFeedback'
+import { focusChallengeLevelTarget, isCoarsePointerDevice } from '@/lib/challengeFocus'
 import { getChallengeHintSteps, getSolvedExplanation } from '@/lib/challengeHints'
 import { getUtf8ByteLength } from '@/lib/crypto'
 import { prefersReducedMotion } from '@/lib/motion'
@@ -105,6 +106,7 @@ export function ChallengesPage() {
   const [shakeKey, setShakeKey] = useState(0)
   const [nextEnabledAt, setNextEnabledAt] = useState(0)
   const [hintAnnouncement, setHintAnnouncement] = useState('')
+  const [pendingFocusChallengeId, setPendingFocusChallengeId] = useState<string | null>(null)
 
   const nextActionRef = useRef<HTMLButtonElement | null>(null)
   const submitRef = useRef<HTMLButtonElement | null>(null)
@@ -131,6 +133,23 @@ export function ChallengesPage() {
       if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    if (pendingFocusChallengeId !== challenge.id) return
+    if (feedback !== null) return
+    const solvedNow = completedSet.has(challenge.id)
+    if (useLetterCells && !solvedNow && revealState !== 'cipher') return
+    if (useLetterCells && solvedNow && revealState !== 'revealed') return
+
+    setPendingFocusChallengeId(null)
+    const answerEl = document.getElementById('challenge-answer') as HTMLInputElement | null
+    const headingEl = document.getElementById('challenge-level-heading')
+    focusChallengeLevelTarget({
+      isCoarsePointer: isCoarsePointerDevice(),
+      answerEl,
+      headingEl,
+    })
+  }, [pendingFocusChallengeId, challenge.id, feedback, useLetterCells, revealState, completedSet])
 
   // Guard Enter presses briefly right after solving so submitting cannot skip the result screen.
   useEffect(() => {
@@ -219,11 +238,18 @@ export function ChallengesPage() {
 
   const goToLevel = (index: number) => {
     const clamped = Math.min(Math.max(0, index), tierChallenges.length - 1)
+    if (clamped !== levelIdx) {
+      setPendingFocusChallengeId(tierChallenges[clamped].id)
+    }
     setCurrentLevel(activeDifficulty, clamped)
   }
 
   const goToNextTier = () => {
     if (!nextTier) return
+    const firstNext = getChallengesByDifficulty(nextTier)[0]
+    if (firstNext) {
+      setPendingFocusChallengeId(firstNext.id)
+    }
     setActiveDifficulty(nextTier)
     setCurrentLevel(nextTier, 0)
   }
@@ -251,7 +277,7 @@ export function ChallengesPage() {
         <div className="flex items-baseline justify-between gap-4">
           <h1
             tabIndex={-1}
-            className="w-fit rounded-[4px] text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[24px]"
+            className="w-fit text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground outline-none focus:outline-none focus-visible:outline-none sm:text-[24px]"
           >
             Challenges
           </h1>
@@ -401,7 +427,11 @@ export function ChallengesPage() {
                 </>
               )}
             </div>
-            <h2 className="text-[20px] font-semibold leading-[1.2] text-foreground sm:text-[24px]">
+            <h2
+              id="challenge-level-heading"
+              tabIndex={-1}
+              className="text-[20px] font-semibold leading-[1.2] text-foreground outline-none focus:outline-none focus-visible:outline-none sm:text-[24px]"
+            >
               {challenge.title}
             </h2>
             <p className="max-w-[66ch] text-[14px] leading-[1.4] text-muted-foreground sm:text-[16px] sm:leading-[1.5]">
@@ -454,6 +484,7 @@ export function ChallengesPage() {
               <div className="flex flex-col gap-2">
                 {showMergedTape ? (
                   <LetterAnswerInput
+                    key={challenge.id}
                     id="challenge-answer"
                     variant="tape"
                     ciphertext={challenge.encryptedMessage}
