@@ -36,10 +36,11 @@ export interface AppSettings {
 }
 
 export interface PersistedState {
-  version: 2
+  version: 3
   operatorName: string
   completedIds: string[]
   hintUsedIds: string[]
+  hintStageById: Partial<Record<string, 1 | 2>>
   currentLevelByDifficulty: Record<Difficulty, number>
   attempts: { total: number; correct: number }
   activityLog: ActivityItem[]
@@ -53,7 +54,8 @@ export interface StorageLike {
   removeItem: (key: string) => void
 }
 
-export const STORAGE_KEY = 'cipherquest_state_v2'
+export const STORAGE_KEY_V2 = 'cipherquest_state_v2'
+export const STORAGE_KEY = 'cipherquest_state_v3'
 export const MAX_BACKUP_BYTES = 512 * 1024 // 512 KB
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -63,10 +65,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
 }
 
 export const EMPTY_STATE: PersistedState = {
-  version: 2,
+  version: 3,
   operatorName: '',
   completedIds: [],
   hintUsedIds: [],
+  hintStageById: {},
   currentLevelByDifficulty: {
     beginner: 0,
     intermediate: 0,
@@ -106,6 +109,26 @@ function dedupeValidIds(raw: unknown): string[] {
     }
   }
   return Array.from(seen)
+}
+
+function sanitizeHintStageMap(raw: unknown, fallbackHintIds: string[] = []): Record<string, 1 | 2> {
+  const result: Record<string, 1 | 2> = {}
+  if (isRecord(raw)) {
+    for (const [key, val] of Object.entries(raw)) {
+      if (!VALID_CHALLENGE_IDS.has(key)) continue
+      if (val === 1 || val === 2) {
+        result[key] = val
+      } else if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
+        result[key] = val >= 2 ? 2 : 1
+      }
+    }
+  }
+  for (const id of fallbackHintIds) {
+    if (VALID_CHALLENGE_IDS.has(id) && !result[id]) {
+      result[id] = 1
+    }
+  }
+  return result
 }
 
 function sanitizeLevelMap(raw: unknown): Record<Difficulty, number> {
@@ -335,15 +358,36 @@ export function hasSavedProgress(state: PersistedState): boolean {
 
 export function loadPersistedState(storage: StorageLike): PersistedState {
   try {
-    const rawV2 = storage.getItem(STORAGE_KEY)
+    const rawV3 = storage.getItem(STORAGE_KEY)
+    if (rawV3) {
+      const parsed: unknown = JSON.parse(rawV3)
+      if (!isRecord(parsed)) return EMPTY_STATE
+      const hintUsedIds = dedupeValidIds(parsed.hintUsedIds)
+      return {
+        version: 3,
+        operatorName: typeof parsed.operatorName === 'string' ? parsed.operatorName.trim().slice(0, 32) : '',
+        completedIds: dedupeValidIds(parsed.completedIds),
+        hintUsedIds,
+        hintStageById: sanitizeHintStageMap(parsed.hintStageById, hintUsedIds),
+        currentLevelByDifficulty: sanitizeLevelMap(parsed.currentLevelByDifficulty),
+        attempts: sanitizeAttempts(parsed.attempts),
+        activityLog: sanitizeActivityLog(parsed.activityLog),
+        leaderboard: sanitizeLeaderboard(parsed.leaderboard),
+        settings: sanitizeSettings(parsed.settings),
+      }
+    }
+
+    const rawV2 = storage.getItem(STORAGE_KEY_V2)
     if (rawV2) {
       const parsed: unknown = JSON.parse(rawV2)
       if (!isRecord(parsed)) return EMPTY_STATE
+      const hintUsedIds = dedupeValidIds(parsed.hintUsedIds)
       return {
-        version: 2,
+        version: 3,
         operatorName: typeof parsed.operatorName === 'string' ? parsed.operatorName.trim().slice(0, 32) : '',
         completedIds: dedupeValidIds(parsed.completedIds),
-        hintUsedIds: dedupeValidIds(parsed.hintUsedIds),
+        hintUsedIds,
+        hintStageById: sanitizeHintStageMap(undefined, hintUsedIds),
         currentLevelByDifficulty: sanitizeLevelMap(parsed.currentLevelByDifficulty),
         attempts: sanitizeAttempts(parsed.attempts),
         activityLog: sanitizeActivityLog(parsed.activityLog),
@@ -465,13 +509,14 @@ export function parseBackupJson(
   const completedIds = dedupeValidIds(parsed.completedIds)
   const hintUsedIds = dedupeValidIds(parsed.hintUsedIds)
   const nextState: PersistedState = {
-    version: 2,
+    version: 3,
     operatorName:
       typeof parsed.operatorName === 'string'
         ? parsed.operatorName.trim().slice(0, 32)
         : fallback.operatorName,
     completedIds,
     hintUsedIds,
+    hintStageById: sanitizeHintStageMap(parsed.hintStageById, hintUsedIds),
     currentLevelByDifficulty: sanitizeLevelMap(parsed.currentLevelByDifficulty),
     attempts: isRecord(parsed.attempts) ? sanitizeAttempts(parsed.attempts) : fallback.attempts,
     activityLog: Array.isArray(parsed.activityLog)

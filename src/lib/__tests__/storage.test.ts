@@ -3,6 +3,7 @@ import {
   EMPTY_STATE,
   MAX_BACKUP_BYTES,
   STORAGE_KEY,
+  STORAGE_KEY_V2,
   computeScore,
   hasSavedProgress,
   loadPersistedState,
@@ -177,5 +178,65 @@ describe('storage migration & backup reliability', () => {
   it('applies -20% hint penalty in computeScore', () => {
     expect(computeScore(['beginner-1'], [])).toBe(100)
     expect(computeScore(['beginner-1'], ['beginner-1'])).toBe(80)
+  })
+
+  it('migrates v2 storage cleanly to v3 while keeping previously revealed hints visible', () => {
+    const v2Storage = createMemoryStorage({
+      [STORAGE_KEY_V2]: JSON.stringify({
+        version: 2,
+        operatorName: 'elliot',
+        completedIds: ['beginner-1'],
+        hintUsedIds: ['beginner-2'],
+        currentLevelByDifficulty: { beginner: 1, intermediate: 0, advanced: 0, expert: 0 },
+        attempts: { total: 2, correct: 1 },
+        activityLog: [],
+        leaderboard: [],
+        settings: { reducedMotion: false, groupSpacing: true, showMetadata: true },
+      }),
+    })
+
+    const migrated = loadPersistedState(v2Storage)
+    expect(migrated.version).toBe(3)
+    expect(migrated.operatorName).toBe('elliot')
+    expect(migrated.completedIds).toEqual(['beginner-1'])
+    expect(migrated.hintUsedIds).toEqual(['beginner-2'])
+    expect(migrated.hintStageById).toEqual({ 'beginner-2': 1 })
+  })
+
+  it('persists hintStageById in v3 and supports importing v2 and v3 backups', () => {
+    const v3Storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        version: 3,
+        completedIds: [],
+        hintUsedIds: ['beginner-3'],
+        hintStageById: { 'beginner-3': 2, 'invalid-id': 2 },
+      }),
+    })
+    const loaded = loadPersistedState(v3Storage)
+    expect(loaded.hintStageById).toEqual({ 'beginner-3': 2 })
+
+    const v2Backup = parseBackupJson(
+      JSON.stringify({ version: 2, completedIds: ['beginner-1'], hintUsedIds: ['beginner-1'] }),
+      EMPTY_STATE,
+    )
+    expect(v2Backup.ok).toBe(true)
+    if (v2Backup.ok) {
+      expect(v2Backup.state.version).toBe(3)
+      expect(v2Backup.state.hintStageById).toEqual({ 'beginner-1': 1 })
+    }
+
+    const v3Backup = parseBackupJson(
+      JSON.stringify({
+        version: 3,
+        completedIds: [],
+        hintUsedIds: ['beginner-3'],
+        hintStageById: { 'beginner-3': 2 },
+      }),
+      EMPTY_STATE,
+    )
+    expect(v3Backup.ok).toBe(true)
+    if (v3Backup.ok) {
+      expect(v3Backup.state.hintStageById).toEqual({ 'beginner-3': 2 })
+    }
   })
 })

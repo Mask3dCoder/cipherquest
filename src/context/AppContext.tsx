@@ -42,6 +42,7 @@ interface AppContextValue {
   setActiveDifficulty: (difficulty: Difficulty) => void
   setOperatorName: (name: string) => void
   markHintUsed: (challengeId: string) => void
+  revealHintStep: (challengeId: string, step: 1 | 2) => void
   recordChallengeAttempt: (
     challengeId: string,
     correct: boolean,
@@ -116,6 +117,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
+  const revealHintStep = useCallback((challengeId: string, step: 1 | 2) => {
+    setState((prev) => {
+      const currentStage = prev.hintStageById[challengeId]
+      const nextStage: 1 | 2 = currentStage === 2 || step === 2 ? 2 : 1
+      const shouldCharge =
+        !prev.hintUsedIds.includes(challengeId) && !prev.completedIds.includes(challengeId)
+      if (currentStage === nextStage && !shouldCharge) return prev
+      return {
+        ...prev,
+        hintUsedIds: shouldCharge ? [...prev.hintUsedIds, challengeId] : prev.hintUsedIds,
+        hintStageById: {
+          ...prev.hintStageById,
+          [challengeId]: nextStage,
+        },
+      }
+    })
+  }, [])
+
   const recordChallengeAttempt = useCallback((challengeId: string, correct: boolean) => {
     const challenge = CHALLENGES.find((c) => c.id === challengeId)
     if (!challenge) return { pointsAwarded: 0, alreadySolved: false }
@@ -187,6 +206,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const dropIds = new Set(CHALLENGES.filter((c) => c.difficulty === difficulty).map((c) => c.id))
       const nextCompleted = prev.completedIds.filter((id) => !dropIds.has(id))
       const nextHints = prev.hintUsedIds.filter((id) => !dropIds.has(id))
+      const nextHintStages: Partial<Record<string, 1 | 2>> = {}
+      for (const [id, stage] of Object.entries(prev.hintStageById)) {
+        if (!dropIds.has(id) && stage) nextHintStages[id] = stage
+      }
       const nextBoard = recomputeOperatorLeaderboardEntry(
         prev.leaderboard,
         prev.operatorName,
@@ -198,6 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         completedIds: nextCompleted,
         hintUsedIds: nextHints,
+        hintStageById: nextHintStages,
         currentLevelByDifficulty: {
           ...prev.currentLevelByDifficulty,
           [difficulty]: 0,
@@ -315,6 +339,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveDifficulty,
     setOperatorName,
     markHintUsed,
+    revealHintStep,
     recordChallengeAttempt,
     setCurrentLevel,
     resetDifficultyProgress,

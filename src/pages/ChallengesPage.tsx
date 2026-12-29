@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  LightbulbIcon,
   RotateCcwIcon,
   UnlockIcon,
 } from 'lucide-react'
@@ -25,6 +24,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CaesarShiftStrip } from '@/components/challenges/CaesarShiftStrip'
+import { LetterAnswerInput } from '@/components/challenges/LetterAnswerInput'
 import { CipherTape } from '@/components/shared/CipherTape'
 import { CopyButton } from '@/components/shared/CopyButton'
 import { useApp } from '@/context/AppContext'
@@ -34,7 +35,14 @@ import {
   getChallengesByDifficulty,
   type Difficulty,
 } from '@/data/challenges'
+import {
+  buildAnswerFromLetters,
+  buildLetterSlots,
+  countEditableSlots,
+  isLetterByLetterCipher,
+} from '@/lib/challengeCells'
 import { buildWrongAnswerFeedback } from '@/lib/challengeFeedback'
+import { getChallengeHintSteps, getSolvedExplanation } from '@/lib/challengeHints'
 import { getUtf8ByteLength } from '@/lib/crypto'
 import { cn } from '@/lib/utils'
 
@@ -42,6 +50,7 @@ interface FeedbackState {
   type: 'success' | 'error'
   title: string
   detail: string
+  pointsAwarded?: number
 }
 
 export function ChallengesPage() {
@@ -50,7 +59,7 @@ export function ChallengesPage() {
     state,
     activeDifficulty,
     setActiveDifficulty,
-    markHintUsed,
+    revealHintStep,
     recordChallengeAttempt,
     setCurrentLevel,
     resetDifficultyProgress,
@@ -70,40 +79,86 @@ export function ChallengesPage() {
   const tierSolvedCount = tierChallenges.filter((c) => completedSet.has(c.id)).length
   const isCurrentSolved = completedSet.has(challenge.id)
   const isTierComplete = tierSolvedCount === tierChallenges.length
-  const hintUsed = state.hintUsedIds.includes(challenge.id)
+  const isLastInTier = levelIdx >= tierChallenges.length - 1
+  const nextTierIdx = DIFFICULTIES.indexOf(activeDifficulty) + 1
+  const nextTier: Difficulty | null =
+    nextTierIdx < DIFFICULTIES.length ? DIFFICULTIES[nextTierIdx] : null
 
-  const [answer, setAnswer] = useState('')
+  const hintStage = state.hintStageById[challenge.id] ?? 0
+  const hintCharged = state.hintUsedIds.includes(challenge.id)
+  const hintSteps = useMemo(() => getChallengeHintSteps(challenge), [challenge])
+  const solvedExplanation = useMemo(() => getSolvedExplanation(challenge), [challenge])
+
+  const useLetterCells = useMemo(() => isLetterByLetterCipher(challenge), [challenge])
+  const letterSlots = useMemo(
+    () => (useLetterCells ? buildLetterSlots(challenge.encryptedMessage) : []),
+    [useLetterCells, challenge.encryptedMessage],
+  )
+  const editableCount = useMemo(() => countEditableSlots(letterSlots), [letterSlots])
+
+  const [textAnswer, setTextAnswer] = useState('')
+  const [letters, setLetters] = useState<string[]>(() => Array(editableCount).fill(''))
   const [feedback, setFeedback] = useState<FeedbackState | null>(null)
-  const [hintVisible, setHintVisible] = useState(false)
+  const [revealState, setRevealState] = useState<'cipher' | 'flipping' | 'revealed'>('cipher')
+  const [shakeKey, setShakeKey] = useState(0)
+  const [nextEnabledAt, setNextEnabledAt] = useState(0)
+
+  const nextActionRef = useRef<HTMLButtonElement | null>(null)
+  const flipTimerRef = useRef<number | null>(null)
+  const focusTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    setAnswer('')
+    setTextAnswer('')
+    setLetters(Array(editableCount).fill(''))
     setFeedback(null)
-    setHintVisible(false)
-  }, [challenge.id])
+    setShakeKey(0)
+    setRevealState(completedSet.has(challenge.id) ? 'revealed' : 'cipher')
+    setNextEnabledAt(0)
 
-  const switchDifficulty = (diff: Difficulty) => {
-    setActiveDifficulty(diff)
-  }
+    if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current)
+    if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challenge.id, editableCount])
 
-  const handleRevealHint = () => {
-    if (!hintVisible) {
-      markHintUsed(challenge.id)
-      setHintVisible(true)
-    } else {
-      setHintVisible(false)
+  useEffect(() => {
+    return () => {
+      if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current)
+      if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
     }
-  }
+  }, [])
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    const cleanedUser = answer.trim()
-    if (!cleanedUser) {
+  // Guard Enter presses briefly right after solving so submitting cannot skip the result screen.
+  useEffect(() => {
+    if (feedback?.type !== 'success') return
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter') return
+      if (Date.now() < nextEnabledAt) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener('keydown', onGlobalKey, true)
+    return () => window.removeEventListener('keydown', onGlobalKey, true)
+  }, [feedback?.type, nextEnabledAt])
+
+  const submitValue = () => {
+    const rawUser = useLetterCells
+      ? buildAnswerFromLetters(letterSlots, letters)
+      : textAnswer
+    const cleanedUser = rawUser.trim()
+    const hasMissingLetters =
+      useLetterCells && letters.slice(0, editableCount).some((ch) => !ch)
+
+    if (!cleanedUser || (useLetterCells && hasMissingLetters)) {
       setFeedback({
         type: 'error',
-        title: 'Empty submission',
-        detail: 'Enter your decoded plaintext before submitting.',
+        title: 'Not quite',
+        detail: useLetterCells
+          ? 'Fill in every letter box before submitting.'
+          : 'Enter your decoded answer before submitting.',
       })
+      setShakeKey((k) => k + 1)
+      document.getElementById('challenge-answer')?.focus()
       return
     }
 
@@ -112,27 +167,51 @@ export function ChallengesPage() {
 
     if (matched) {
       const { pointsAwarded, alreadySolved } = recordChallengeAttempt(challenge.id, true)
+      setRevealState('flipping')
       setFeedback({
         type: 'success',
-        title: alreadySolved
-          ? 'Correct — already recorded'
-          : `Intercept cracked (+${pointsAwarded} pts)`,
-        detail: `Plaintext: "${challenge.solution}"`,
+        title: alreadySolved ? 'Correct' : `Solved · +${pointsAwarded} pts`,
+        detail: solvedExplanation,
+        pointsAwarded,
       })
-      toast.success(alreadySolved ? 'Verified' : `Solved ${meta.label} Level ${challenge.level}`)
+      setNextEnabledAt(Date.now() + 500)
+
+      if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current)
+      flipTimerRef.current = window.setTimeout(() => {
+        setRevealState('revealed')
+      }, 860)
+
+      if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
+      focusTimerRef.current = window.setTimeout(() => {
+        nextActionRef.current?.focus()
+      }, 450)
     } else {
       recordChallengeAttempt(challenge.id, false)
       setFeedback({
         type: 'error',
-        title: 'Incorrect plaintext',
+        title: 'Not quite',
         detail: buildWrongAnswerFeedback(challenge, cleanedUser),
       })
+      setShakeKey((k) => k + 1)
+      document.getElementById('challenge-answer')?.focus()
     }
+  }
+
+  const handleFormSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (feedback?.type === 'success') return
+    submitValue()
   }
 
   const goToLevel = (index: number) => {
     const clamped = Math.min(Math.max(0, index), tierChallenges.length - 1)
     setCurrentLevel(activeDifficulty, clamped)
+  }
+
+  const goToNextTier = () => {
+    if (!nextTier) return
+    setActiveDifficulty(nextTier)
+    setCurrentLevel(nextTier, 0)
   }
 
   const sendToDecryptLab = () => {
@@ -147,22 +226,34 @@ export function ChallengesPage() {
     navigate('/decrypt')
   }
 
+  const justSolved = feedback?.type === 'success'
+  const showSolvedBanner = justSolved
+
   return (
-    <div className="flex flex-col gap-4 animate-cq-enter sm:gap-5">
-      <div className="flex items-baseline justify-between gap-4">
-        <h1 className="text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground sm:text-[24px]">
-          Challenges
-        </h1>
-        <span className="text-[14px] text-muted-foreground tabular-nums">
-          {tierSolvedCount} of {tierChallenges.length} solved
-        </span>
+    <div className="flex flex-col gap-3 animate-cq-enter sm:gap-4">
+      {/* Compact Header & Progress */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-4">
+          <h1 className="text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground sm:text-[24px]">
+            Challenges
+          </h1>
+          <span className="text-[14px] text-muted-foreground tabular-nums">
+            {tierSolvedCount} of {tierChallenges.length} solved
+          </span>
+        </div>
+        <div className="h-[3px] w-full overflow-hidden rounded-full bg-raised">
+          <div
+            className={cn('h-full transition-all duration-300', meta.barClass)}
+            style={{ width: `${Math.round((tierSolvedCount / tierChallenges.length) * 100)}%` }}
+          />
+        </div>
       </div>
 
       {/* Underline Difficulty Tabs */}
       <div
         role="tablist"
         aria-label="Challenge difficulty tiers"
-        className="flex items-center gap-6 overflow-x-auto border-b border-border"
+        className="flex items-center gap-5 overflow-x-auto border-b border-border"
       >
         {DIFFICULTIES.map((diff, idx) => {
           const dMeta = DIFFICULTY_META[diff]
@@ -176,7 +267,7 @@ export function ChallengesPage() {
               role="tab"
               aria-selected={isActive}
               tabIndex={isActive ? 0 : -1}
-              onClick={() => switchDifficulty(diff)}
+              onClick={() => setActiveDifficulty(diff)}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                   e.preventDefault()
@@ -184,13 +275,13 @@ export function ChallengesPage() {
                     e.key === 'ArrowRight'
                       ? (idx + 1) % DIFFICULTIES.length
                       : (idx - 1 + DIFFICULTIES.length) % DIFFICULTIES.length
-                  switchDifficulty(DIFFICULTIES[nextIdx])
+                  setActiveDifficulty(DIFFICULTIES[nextIdx])
                   const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
                   tabs?.[nextIdx]?.focus()
                 }
               }}
               className={cn(
-                'relative flex min-h-10 shrink-0 items-center gap-2 rounded-t-[6px] pb-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'relative flex min-h-9 shrink-0 items-center gap-2 rounded-t-[6px] pb-2 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isActive
                   ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
                   : 'text-muted-foreground hover:text-foreground',
@@ -207,7 +298,7 @@ export function ChallengesPage() {
       </div>
 
       {/* Mobile horizontal level strip */}
-      <div className="flex gap-2 overflow-x-auto pb-2 lg:hidden">
+      <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
         {tierChallenges.map((item, idx) => {
           const solved = completedSet.has(item.id)
           const active = idx === levelIdx
@@ -218,7 +309,7 @@ export function ChallengesPage() {
               onClick={() => goToLevel(idx)}
               aria-current={active ? 'true' : undefined}
               className={cn(
-                'flex h-10 shrink-0 items-center gap-1.5 rounded-[6px] border px-3 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-2.5 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active
                   ? 'border-foreground bg-raised font-medium text-foreground'
                   : solved
@@ -226,30 +317,17 @@ export function ChallengesPage() {
                     : 'border-input bg-surface text-muted-foreground hover:bg-raised hover:text-foreground',
               )}
             >
-              {solved && <CheckIcon className="size-4 text-solved" aria-hidden="true" />}
+              {solved && <CheckIcon className="size-3.5 text-solved" aria-hidden="true" />}
               <span>{item.level}</span>
             </button>
           )
         })}
       </div>
 
-      {/* Asymmetric Investigation Split */}
-      <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-12">
-        {/* Desktop Level Rail */}
-        <aside className="hidden border-r border-border pr-6 lg:block" aria-label="Level list">
-          <div className="mb-3 flex items-center justify-between text-[14px] text-muted-foreground">
-            <span>{meta.label} levels</span>
-            <span className="tabular-nums">
-              {tierSolvedCount} of {tierChallenges.length}
-            </span>
-          </div>
-          <div className="mb-4 h-[3px] w-full overflow-hidden rounded-full bg-raised">
-            <div
-              className={cn('h-full transition-all duration-300', meta.barClass)}
-              style={{ width: `${Math.round((tierSolvedCount / tierChallenges.length) * 100)}%` }}
-            />
-          </div>
-          <nav className="flex max-h-[540px] flex-col gap-1 overflow-y-auto pr-1">
+      {/* Compact left rail + Centred puzzle desk */}
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr] lg:gap-10">
+        <aside className="hidden border-r border-border pr-4 lg:block" aria-label="Level list">
+          <nav className="flex max-h-[560px] flex-col gap-1 overflow-y-auto pr-1">
             {tierChallenges.map((item, idx) => {
               const solved = completedSet.has(item.id)
               const active = idx === levelIdx
@@ -260,23 +338,18 @@ export function ChallengesPage() {
                   onClick={() => goToLevel(idx)}
                   aria-current={active ? 'true' : undefined}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-[6px] px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
                       ? 'bg-raised text-foreground'
                       : 'text-muted-foreground hover:bg-raised/60 hover:text-foreground',
                   )}
                 >
-                  <span className="w-6 shrink-0 text-[14px] tabular-nums">
+                  <span className="w-5 shrink-0 text-[14px] tabular-nums">
                     {item.level}
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className={cn('truncate text-[14px]', active && 'font-medium')}>
-                      {item.title}
-                    </span>
-                    <span className="truncate text-[14px] text-muted-foreground">
-                      {item.cipherType}
-                    </span>
-                  </div>
+                  <span className={cn('min-w-0 flex-1 truncate text-[14px]', active && 'font-medium')}>
+                    {item.title}
+                  </span>
                   {solved && <CheckIcon className="size-4 shrink-0 text-solved" aria-label="Solved" />}
                 </button>
               )
@@ -284,59 +357,45 @@ export function ChallengesPage() {
           </nav>
         </aside>
 
-        {/* Focused Puzzle Desk */}
-        <section className="flex min-w-0 flex-col gap-6">
-          {isTierComplete && (
-            <div className="flex items-center gap-3 border-l-2 border-solved bg-solved/10 px-4 py-3 text-[14px] text-foreground">
-              <CheckIcon className="size-4 shrink-0 text-solved" aria-hidden="true" />
-              <span>
-                {meta.label} tier complete ({tierChallenges.length} of {tierChallenges.length}). Replay any level or move to the next tier.
-              </span>
-            </div>
-          )}
-
-          {/* Header & Briefing */}
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted-foreground">
+        {/* Centred Puzzle Column */}
+        <section className="mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-4">
+          {/* 1. Level and points, 2. Title, 3. One-line briefing */}
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-muted-foreground">
               <span className="tabular-nums">
                 Level {challenge.level} of {tierChallenges.length}
               </span>
               <span aria-hidden="true">·</span>
               <span className="text-foreground">{challenge.cipherType}</span>
               <span aria-hidden="true">·</span>
-              <span>{challenge.category}</span>
-              <span aria-hidden="true">·</span>
               <span className="tabular-nums">{meta.pointsPerChallenge} pts</span>
-              {isCurrentSolved && (
+              {isCurrentSolved && !justSolved && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-solved">
+                  <span className="inline-flex items-center gap-1 font-medium text-solved">
                     <CheckIcon className="size-4" aria-hidden="true" />
                     Solved
                   </span>
                 </>
               )}
             </div>
-            <h2 className="text-[20px] font-semibold leading-[1.3] text-foreground sm:text-[24px]">
+            <h2 className="text-[20px] font-semibold leading-[1.25] text-foreground sm:text-[24px]">
               {challenge.title}
             </h2>
-            <p className="max-w-[66ch] text-[16px] leading-[1.6] text-muted-foreground">
+            <p className="max-w-[66ch] text-[15px] leading-[1.5] text-muted-foreground sm:text-[16px]">
               {challenge.briefing}
             </p>
           </div>
 
-          {/* Paper Tape Ciphertext Specimen */}
-          <div className="flex flex-col gap-3">
+          {/* 4. Paper Tape */}
+          <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[14px] font-medium text-muted-foreground">
-                Intercepted ciphertext
+              <span className="text-[14px] text-muted-foreground">
+                {state.settings.showMetadata
+                  ? `${challenge.encryptedMessage.length} chars · ${getUtf8ByteLength(challenge.encryptedMessage)} B`
+                  : 'Intercepted message'}
               </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {state.settings.showMetadata && (
-                  <span className="text-[14px] text-muted-foreground tabular-nums">
-                    {challenge.encryptedMessage.length} chars · {getUtf8ByteLength(challenge.encryptedMessage)} B
-                  </span>
-                )}
+              <div className="flex items-center gap-2">
                 <CopyButton
                   value={challenge.encryptedMessage}
                   label="Copy"
@@ -355,86 +414,191 @@ export function ChallengesPage() {
                 </Button>
               </div>
             </div>
-            <CipherTape ciphertext={challenge.encryptedMessage} solved={isCurrentSolved} />
+            <CipherTape
+              ciphertext={challenge.encryptedMessage}
+              plaintext={challenge.solution}
+              revealState={revealState}
+              solved={isCurrentSolved}
+              shakeKey={feedback?.type === 'error' ? shakeKey : 0}
+            />
           </div>
 
-          {/* Answer Input Bar */}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-            <Label htmlFor="challenge-answer" className="text-[14px] font-medium text-foreground">
-              Decoded plaintext
-            </Label>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Input
-                id="challenge-answer"
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="Type your decoded answer and press Enter..."
-                aria-invalid={feedback?.type === 'error'}
-                data-state={feedback?.type === 'success' ? 'success' : undefined}
-                className="flex-1 font-mono"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <Button type="submit" className="shrink-0">
-                Submit Answer
-              </Button>
-            </div>
+          {/* 5. Answer */}
+          <form onSubmit={handleFormSubmit} className="flex flex-col gap-3">
+            {useLetterCells ? (
+              <div className="flex flex-col gap-2">
+                <LetterAnswerInput
+                  id="challenge-answer"
+                  ciphertext={challenge.encryptedMessage}
+                  label={`Decoded answer for ${challenge.title}, ${editableCount} letters`}
+                  letters={letters}
+                  onLettersChange={(next) => {
+                    setLetters(next)
+                    if (feedback?.type === 'error') setFeedback(null)
+                  }}
+                  onSubmit={submitValue}
+                  invalid={feedback?.type === 'error'}
+                  success={feedback?.type === 'success'}
+                  shakeKey={feedback?.type === 'error' ? shakeKey : 0}
+                  disabled={justSolved}
+                />
+                {challenge.verification.kind === 'caesar' && !justSolved && (
+                  <CaesarShiftStrip />
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="challenge-answer" className="text-[14px] font-medium text-foreground">
+                  Your answer
+                </Label>
+                <Input
+                  id="challenge-answer"
+                  value={textAnswer}
+                  onChange={(e) => {
+                    setTextAnswer(e.target.value)
+                    if (feedback?.type === 'error') setFeedback(null)
+                  }}
+                  placeholder="Type your decoded answer and press Enter..."
+                  aria-invalid={feedback?.type === 'error'}
+                  data-state={feedback?.type === 'success' ? 'success' : undefined}
+                  disabled={justSolved}
+                  className={cn(
+                    'font-mono',
+                    feedback?.type === 'error' && shakeKey > 0 && 'animate-cq-shake',
+                  )}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+            )}
+
+            {/* 6. Actions & inline feedback */}
+            {!showSolvedBanner && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" size="default">
+                  Submit
+                </Button>
+                {feedback?.type === 'error' && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex min-w-0 flex-1 items-start gap-2.5 border-l-2 border-error bg-error/10 px-3 py-2 text-[14px]"
+                  >
+                    <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-error" aria-hidden="true" />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-medium text-error">{feedback.title}</span>
+                      <span className="text-foreground">{feedback.detail}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </form>
 
-          {feedback && (
+          {/* Celebratory Solved Panel (no toast) */}
+          {showSolvedBanner && (
             <div
               role="status"
-              className={cn(
-                'flex items-start gap-3 border-l-2 px-4 py-3 text-[14px]',
-                feedback.type === 'success'
-                  ? 'border-solved bg-solved/10 text-foreground'
-                  : 'border-error bg-error/10 text-foreground',
-              )}
+              aria-live="polite"
+              className="flex flex-col gap-3 border-l-2 border-solved bg-solved/10 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
-              {feedback.type === 'success' ? (
-                <CheckIcon className="mt-0.5 size-4 shrink-0 text-solved" aria-hidden="true" />
-              ) : (
-                <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-error" aria-hidden="true" />
-              )}
-              <div className="flex flex-col gap-1">
-                <span
-                  className={cn(
-                    'font-medium',
-                    feedback.type === 'success' ? 'text-solved' : 'text-error',
+              <div className="flex min-w-0 items-start gap-3">
+                <CheckIcon className="mt-0.5 size-5 shrink-0 text-solved" aria-hidden="true" />
+                <div className="flex flex-col gap-1">
+                  <span className="text-[16px] font-semibold text-solved">
+                    {feedback.title}
+                  </span>
+                  <span className="max-w-[54ch] text-[14px] leading-[1.5] text-foreground">
+                    {feedback.detail}
+                  </span>
+                  {isTierComplete && isLastInTier && (
+                    <span className="text-[14px] text-muted-foreground">
+                      {meta.label} complete ({tierChallenges.length} of {tierChallenges.length}).
+                      {nextTier ? ` Ready for ${DIFFICULTY_META[nextTier].label}.` : ' You cleared every challenge.'}
+                    </span>
                   )}
-                >
-                  {feedback.title}
-                </span>
-                <span className="text-muted-foreground">{feedback.detail}</span>
+                </div>
               </div>
+              {!isLastInTier ? (
+                <Button
+                  ref={nextActionRef}
+                  type="button"
+                  size="lg"
+                  onClick={() => goToLevel(levelIdx + 1)}
+                  className="shrink-0"
+                >
+                  Next level
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              ) : nextTier ? (
+                <Button
+                  ref={nextActionRef}
+                  type="button"
+                  size="lg"
+                  onClick={goToNextTier}
+                  className="shrink-0"
+                >
+                  Continue to {DIFFICULTY_META[nextTier].label}
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              ) : null}
             </div>
           )}
 
-          {/* Quiet Hint Disclosure */}
-          <div className="border-t border-border pt-4">
-            <button
-              type="button"
-              onClick={handleRevealHint}
-              className="inline-flex items-center gap-2 rounded-[6px] px-1 py-1 text-[14px] text-hint transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {hintVisible ? (
-                <ChevronDownIcon className="size-4" aria-hidden="true" />
-              ) : (
-                <ChevronRightIcon className="size-4" aria-hidden="true" />
-              )}
-              <span>
-                {hintVisible ? 'Hide hint' : hintUsed ? 'Show hint' : 'Need a hint? (−20% pts)'}
-              </span>
-            </button>
-            {hintVisible && (
-              <p className="mt-3 max-w-[66ch] border-l-2 border-hint pl-4 text-[14px] leading-[1.6] text-foreground">
-                {challenge.hint}
-              </p>
+          {/* 7. Persistent Two-Step Hints */}
+          <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+            {hintStage === 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-[14px] text-muted-foreground">
+                  <LightbulbIcon className="size-4 shrink-0 text-hint" aria-hidden="true" />
+                  {isCurrentSolved
+                    ? 'Already solved — hints will not affect your score.'
+                    : hintCharged
+                      ? 'Hint penalty (−20%) already applied.'
+                      : 'Hints cost 20% of this level\u2019s points, charged once for both steps.'}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => revealHintStep(challenge.id, 1)}
+                >
+                  {isCurrentSolved || hintCharged
+                    ? 'Reveal method hint'
+                    : 'Reveal method hint (−20%)'}
+                </Button>
+              </div>
+            )}
+
+            {hintStage >= 1 && (
+              <div className="flex flex-col gap-2 border-l-2 border-hint pl-4 text-[14px] leading-[1.55]">
+                <p className="text-foreground">
+                  <span className="font-medium text-hint">Method: </span>
+                  {hintSteps.method}
+                </p>
+                {hintStage >= 2 ? (
+                  <p className="text-foreground">
+                    <span className="font-medium text-hint">First letter: </span>
+                    {hintSteps.workedFirstLetter}
+                  </p>
+                ) : (
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => revealHintStep(challenge.id, 2)}
+                    >
+                      Show worked first letter (included)
+                    </Button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          {/* Prev / Next Navigation & Reset */}
-          <div className="flex flex-col gap-3 border-t border-border pt-4">
+          {/* 8. Compact Footer Navigation & Reset */}
+          <div className="flex flex-col gap-3 border-t border-border pt-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Button
@@ -455,7 +619,7 @@ export function ChallengesPage() {
                 )}
               </div>
               <div className="flex items-center gap-3">
-                {levelIdx >= tierChallenges.length - 1 && (
+                {isLastInTier && (
                   <span id="next-disabled-note" className="text-[14px] text-muted-foreground">
                     Final level in tier
                   </span>
@@ -464,8 +628,8 @@ export function ChallengesPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={levelIdx >= tierChallenges.length - 1}
-                  aria-describedby={levelIdx >= tierChallenges.length - 1 ? 'next-disabled-note' : undefined}
+                  disabled={isLastInTier}
+                  aria-describedby={isLastInTier ? 'next-disabled-note' : undefined}
                   onClick={() => goToLevel(levelIdx + 1)}
                 >
                   Next level
@@ -485,7 +649,7 @@ export function ChallengesPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Reset {meta.label} progress?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Clears all solved checkmarks and activity entries for the {meta.label} tier in this browser.
+                      Clears all solved checkmarks, revealed hints, and activity entries for the {meta.label} tier in this browser.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

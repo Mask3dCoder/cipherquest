@@ -203,10 +203,52 @@
   animation: cq-fade-in 0.16s ease-out both;
 }
 
+@keyframes cq-tape-flip {
+  0% {
+    opacity: 0.25;
+    transform: perspective(360px) rotateX(-85deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(360px) rotateX(0deg);
+  }
+}
+
+.cipher-tape-flip-char {
+  display: inline-block;
+  transform-origin: center;
+  animation: cq-tape-flip 260ms ease-out both;
+}
+
+@keyframes cq-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.animate-cq-shake {
+  animation: cq-shake 260ms ease-in-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cq-enter,
+  .animate-cq-shake,
+  .cipher-tape-flip-char,
   * {
     animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
@@ -214,8 +256,11 @@
 }
 
 [data-reduced-motion="true"] .animate-cq-enter,
+[data-reduced-motion="true"] .animate-cq-shake,
+[data-reduced-motion="true"] .cipher-tape-flip-char,
 [data-reduced-motion="true"] * {
   animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
