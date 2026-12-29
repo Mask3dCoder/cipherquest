@@ -28,7 +28,7 @@ export class RouteErrorBoundary extends React.Component<
       return (
         <div
           role="alert"
-          className="flex flex-col items-start gap-3 border-l-2 border-destructive px-4 py-3 text-[13px]"
+          className="flex flex-col items-start gap-3 border-l-2 border-error px-4 py-3 text-[14px]"
         >
           <p className="font-medium text-foreground">Unable to load this view</p>
           <p className="max-w-md text-muted-foreground">{this.state.message}</p>

@@ -7,6 +7,11 @@ import {
 } from '@/data/challenges'
 import type { AlgorithmId } from '@/lib/crypto'
 import {
+  loadActiveLabChallenge,
+  saveActiveLabChallenge,
+  type ActiveLabChallenge,
+} from '@/lib/labSession'
+import {
   EMPTY_STATE,
   STORAGE_KEY,
   computeAchievements,
@@ -25,6 +30,10 @@ export type { ActivityItem, AppSettings, LeaderboardEntry }
 export interface LabHandoff {
   algorithm?: AlgorithmId
   text?: string
+  challengeId?: string
+  challengeDifficulty?: Difficulty
+  challengeLevel?: number
+  challengeTitle?: string
 }
 
 interface AppContextValue {
@@ -33,6 +42,7 @@ interface AppContextValue {
   setActiveDifficulty: (difficulty: Difficulty) => void
   setOperatorName: (name: string) => void
   markHintUsed: (challengeId: string) => void
+  revealHintStep: (challengeId: string, step: 1 | 2) => void
   recordChallengeAttempt: (
     challengeId: string,
     correct: boolean,
@@ -47,6 +57,8 @@ interface AppContextValue {
   labHandoff: LabHandoff | null
   setLabHandoff: (handoff: LabHandoff | null) => void
   consumeLabHandoff: () => LabHandoff | null
+  activeLabChallenge: ActiveLabChallenge | null
+  setActiveLabChallenge: (session: ActiveLabChallenge | null) => void
   earnedAchievements: string[]
   totalScore: number
   successRate: number | null
@@ -58,7 +70,10 @@ const AppContext = createContext<AppContextValue | null>(null)
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState(localStorage))
   const [activeDifficulty, setActiveDifficulty] = useState<Difficulty>('beginner')
-  const [labHandoff, setLabHandoff] = useState<LabHandoff | null>(null)
+  const [labHandoff, setLabHandoffState] = useState<LabHandoff | null>(null)
+  const [activeLabChallenge, setActiveLabChallenge] = useState<ActiveLabChallenge | null>(() =>
+    loadActiveLabChallenge(localStorage),
+  )
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -69,6 +84,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Storage quota or privacy mode — keep working in-memory
     }
   }, [state])
+
+  useEffect(() => {
+    saveActiveLabChallenge(localStorage, activeLabChallenge)
+  }, [activeLabChallenge])
 
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = state.settings.reducedMotion ? 'true' : 'false'
@@ -91,8 +110,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const markHintUsed = useCallback((challengeId: string) => {
     setState((prev) => {
-      if (prev.hintUsedIds.includes(challengeId)) return prev
+      if (prev.hintUsedIds.includes(challengeId) || prev.completedIds.includes(challengeId)) {
+        return prev
+      }
       return { ...prev, hintUsedIds: [...prev.hintUsedIds, challengeId] }
+    })
+  }, [])
+
+  const revealHintStep = useCallback((challengeId: string, step: 1 | 2) => {
+    setState((prev) => {
+      const currentStage = prev.hintStageById[challengeId]
+      const nextStage: 1 | 2 = currentStage === 2 || step === 2 ? 2 : 1
+      const shouldCharge =
+        !prev.hintUsedIds.includes(challengeId) && !prev.completedIds.includes(challengeId)
+      if (currentStage === nextStage && !shouldCharge) return prev
+      return {
+        ...prev,
+        hintUsedIds: shouldCharge ? [...prev.hintUsedIds, challengeId] : prev.hintUsedIds,
+        hintStageById: {
+          ...prev.hintStageById,
+          [challengeId]: nextStage,
+        },
+      }
     })
   }, [])
 
@@ -167,6 +206,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const dropIds = new Set(CHALLENGES.filter((c) => c.difficulty === difficulty).map((c) => c.id))
       const nextCompleted = prev.completedIds.filter((id) => !dropIds.has(id))
       const nextHints = prev.hintUsedIds.filter((id) => !dropIds.has(id))
+      const nextHintStages: Partial<Record<string, 1 | 2>> = {}
+      for (const [id, stage] of Object.entries(prev.hintStageById)) {
+        if (!dropIds.has(id) && stage) nextHintStages[id] = stage
+      }
       const nextBoard = recomputeOperatorLeaderboardEntry(
         prev.leaderboard,
         prev.operatorName,
@@ -178,6 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         completedIds: nextCompleted,
         hintUsedIds: nextHints,
+        hintStageById: nextHintStages,
         currentLevelByDifficulty: {
           ...prev.currentLevelByDifficulty,
           [difficulty]: 0,
@@ -186,6 +230,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         leaderboard: nextBoard,
       }
     })
+    setActiveLabChallenge((prev) => (prev?.difficulty === difficulty ? null : prev))
   }, [])
 
   const resetAllProgress = useCallback(() => {
@@ -194,6 +239,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       operatorName: prev.operatorName,
       settings: prev.settings,
     }))
+    setActiveLabChallenge(null)
     try {
       for (const diff of DIFFICULTIES) {
         localStorage.removeItem(`currentLevel-${diff}`)
@@ -231,9 +277,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return { ok: true }
   }, [])
 
+  const setLabHandoff = useCallback((handoff: LabHandoff | null) => {
+    setLabHandoffState(handoff)
+    if (!handoff) return
+    if (
+      handoff.challengeId &&
+      handoff.challengeDifficulty &&
+      handoff.challengeLevel &&
+      handoff.challengeTitle &&
+      handoff.text
+    ) {
+      setActiveLabChallenge({
+        id: handoff.challengeId,
+        difficulty: handoff.challengeDifficulty,
+        level: handoff.challengeLevel,
+        title: handoff.challengeTitle,
+        algorithm: handoff.algorithm ?? 'caesar',
+        ciphertext: handoff.text,
+      })
+    } else if (handoff.text) {
+      setActiveLabChallenge(null)
+    }
+  }, [])
+
   const consumeLabHandoff = useCallback((): LabHandoff | null => {
     const current = labHandoff
-    if (current) setLabHandoff(null)
+    if (current) setLabHandoffState(null)
     return current
   }, [labHandoff])
 
@@ -270,6 +339,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveDifficulty,
     setOperatorName,
     markHintUsed,
+    revealHintStep,
     recordChallengeAttempt,
     setCurrentLevel,
     resetDifficultyProgress,
@@ -281,6 +351,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     labHandoff,
     setLabHandoff,
     consumeLabHandoff,
+    activeLabChallenge,
+    setActiveLabChallenge,
     earnedAchievements,
     totalScore,
     successRate,

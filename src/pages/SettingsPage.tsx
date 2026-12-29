@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import {
+  AlertTriangleIcon,
   DownloadIcon,
   RotateCcwIcon,
   Trash2Icon,
@@ -43,7 +44,7 @@ export function SettingsPage() {
     event.preventDefault()
     const clean = nameDraft.trim()
     setOperatorName(clean)
-    toast.success(clean ? `Handle updated to "${clean}"` : 'Handle reset')
+    toast.success(clean ? `Name saved as "${clean}"` : 'Name cleared')
   }
 
   const handleExport = () => {
@@ -76,47 +77,56 @@ export function SettingsPage() {
     event.target.value = ''
   }
 
+  const solvedCount = state.completedIds.length
+  const hintCount = state.hintUsedIds.length
+  const activityCount = state.activityLog.length
+  const recordCount = state.leaderboard.length
+
   return (
     <div className="flex max-w-2xl flex-col gap-8 animate-cq-enter">
       <PageHeader
         title="Settings"
-        description="Manage your local handle, display preferences, backups, and privacy notes."
+        description="Manage your name, display preferences, and browser data."
       />
 
-      {/* Operator Identity */}
+      {/* Profile */}
       <section className="flex flex-col gap-4 border-t border-border pt-6">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-[14px] font-medium text-foreground">Operator handle</h2>
-          <p className="text-[13px] text-muted-foreground">
-            Recorded on local leaderboard entries. Stored only in this browser.
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[20px] font-semibold text-foreground">Profile</h2>
+          <p className="text-[14px] text-muted-foreground">
+            Shown on your local progress summary. Stored only in this browser.
           </p>
         </div>
-        <form onSubmit={handleSaveName} className="flex max-w-md flex-col gap-2 sm:flex-row">
-          <Input
-            id="settings-operator-name"
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            placeholder="Anonymous"
-            maxLength={32}
-            className="h-9 bg-card text-[13px]"
-          />
-          <Button type="submit" size="sm" className="h-9 shrink-0 px-4">
+        <form onSubmit={handleSaveName} className="flex max-w-md flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex flex-1 flex-col gap-2">
+            <Label htmlFor="settings-operator-name" className="text-[14px] text-foreground">
+              Your name
+            </Label>
+            <Input
+              id="settings-operator-name"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder="Optional"
+              maxLength={32}
+            />
+          </div>
+          <Button type="submit" size="default" className="shrink-0">
             Save
           </Button>
         </form>
       </section>
 
-      {/* Display Preferences */}
-      <section className="flex flex-col gap-5 border-t border-border pt-6">
-        <h2 className="text-[14px] font-medium text-foreground">Interface</h2>
+      {/* Display */}
+      <section className="flex flex-col gap-6 border-t border-border pt-6">
+        <h2 className="text-[20px] font-semibold text-foreground">Display</h2>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor="pref-reduced-motion" className="text-[13px] font-normal text-foreground">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pref-reduced-motion" className="text-[16px] font-normal text-foreground">
               Reduced motion
             </Label>
-            <span className="text-[12px] text-muted-foreground">
-              Disable route transitions and animations.
+            <span className="text-[14px] text-muted-foreground">
+              Swap tape text instantly with no flip, shake, or transitions.
             </span>
           </div>
           <Switch
@@ -127,11 +137,11 @@ export function SettingsPage() {
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor="pref-group-spacing" className="text-[13px] font-normal text-foreground">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pref-group-spacing" className="text-[16px] font-normal text-foreground">
               Grouped hex & binary output
             </Label>
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-[14px] text-muted-foreground">
               Separate bytes with spaces in the Encryption Lab.
             </span>
           </div>
@@ -143,12 +153,12 @@ export function SettingsPage() {
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor="pref-show-meta" className="text-[13px] font-normal text-foreground">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pref-show-meta" className="text-[16px] font-normal text-foreground">
               Byte & character counts
             </Label>
-            <span className="text-[12px] text-muted-foreground">
-              Show length telemetry in lab and challenge panels.
+            <span className="text-[14px] text-muted-foreground">
+              Show length counts in challenge and lab panels.
             </span>
           </div>
           <Switch
@@ -159,27 +169,29 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* Local Data */}
-      <section className="flex flex-col gap-4 border-t border-border pt-6">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-[14px] font-medium text-foreground">Local data</h2>
-          <p className="text-[13px] text-muted-foreground">
-            Export, restore, or erase challenge progress saved in this browser.
+      {/* Your data */}
+      <section className="flex flex-col gap-6 border-t border-border pt-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[20px] font-semibold text-foreground">Your data</h2>
+          <p className="text-[14px] text-muted-foreground">
+            Back up or restore everything saved in this browser.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={handleExport}>
+
+        {/* Backup & restore (safe actions) */}
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="outline" size="default" onClick={handleExport}>
             <DownloadIcon data-icon="inline-start" />
-            Export JSON
+            Export backup (JSON)
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="default"
             onClick={() => fileInputRef.current?.click()}
           >
             <UploadIcon data-icon="inline-start" />
-            Import JSON
+            Import backup (JSON)
           </Button>
           <input
             ref={fileInputRef}
@@ -188,75 +200,99 @@ export function SettingsPage() {
             onChange={handleImportFile}
             className="sr-only"
           />
+        </div>
 
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive">
-                <Trash2Icon data-icon="inline-start" />
-                Clear leaderboard
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="border-border bg-popover">
-              <AlertDialogHeader>
-                <AlertDialogTitle>Clear local leaderboard?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Removes local ranking rows while keeping your solved challenge checkmarks.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => {
-                    clearLeaderboard()
-                    toast.success('Local leaderboard cleared')
-                  }}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                >
-                  Clear table
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+        {/* Separated destructive actions */}
+        <div className="flex flex-col gap-4 border-t border-error/40 pt-6">
+          <div className="flex flex-col gap-1">
+            <h3 className="inline-flex items-center gap-2 text-[16px] font-semibold text-error">
+              <AlertTriangleIcon className="size-4" aria-hidden="true" />
+              Erase local data
+            </h3>
+            <p className="text-[14px] text-muted-foreground">
+              These actions permanently remove saved browser data. Export a backup first if you want to keep a copy.
+            </p>
+          </div>
 
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
-                <RotateCcwIcon data-icon="inline-start" />
-                Reset all progress
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="border-border bg-popover">
-              <AlertDialogHeader>
-                <AlertDialogTitle>Reset all challenge progress?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Permanently removes solved challenges, hints, activity logs, and local leaderboard entries in this browser.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => {
-                    resetAllProgress()
-                    toast.success('All progress cleared')
-                  }}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                >
-                  Reset everything
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" variant="outline" size="sm" onClick={handleExport}>
+              <DownloadIcon data-icon="inline-start" />
+              Export backup first
+            </Button>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" className="text-error hover:bg-error/10 hover:text-error">
+                  <Trash2Icon data-icon="inline-start" />
+                  Clear local records
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="border-border bg-popover">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Clear local records?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently deletes {recordCount} saved local record row{recordCount === 1 ? '' : 's'}. Your {solvedCount} solved challenge checkmark{solvedCount === 1 ? '' : 's'} and display settings stay untouched.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={handleExport}>
+                    <DownloadIcon data-icon="inline-start" />
+                    Export backup first
+                  </Button>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      clearLeaderboard()
+                      toast.success('Local records cleared')
+                    }}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Clear records
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" size="sm">
+                  <RotateCcwIcon data-icon="inline-start" />
+                  Reset all progress
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="border-border bg-popover">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Reset all progress?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently erases {solvedCount} solved challenge{solvedCount === 1 ? '' : 's'}, {hintCount} revealed hint{hintCount === 1 ? '' : 's'}, {activityCount} recent activity entr{activityCount === 1 ? 'y' : 'ies'}, and {recordCount} local record{recordCount === 1 ? '' : 's'}. Your name and display settings are kept.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={handleExport}>
+                    <DownloadIcon data-icon="inline-start" />
+                    Export backup first
+                  </Button>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      resetAllProgress()
+                      toast.success('All progress erased')
+                    }}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Reset everything
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </div>
       </section>
 
-      {/* Privacy & Scope */}
-      <section className="flex flex-col gap-2.5 border-t border-border pt-6 text-[13px] leading-relaxed text-muted-foreground">
-        <h2 className="text-[14px] font-medium text-foreground">Security & privacy</h2>
-        <p>
-          All AES-256-GCM encryption and decryption execute locally via the browser Web Crypto API. Keys are never saved to <code className="font-mono text-[12px] text-foreground">localStorage</code>, sent over a network, or logged to the console.
-        </p>
-        <p>
-          CipherQuest is an educational application — it does not provide accounts, end-to-end encrypted messaging, or synchronized global rankings. Store important encryption keys in a dedicated password manager outside this browser.
+      {/* Privacy note */}
+      <section className="flex flex-col gap-2 border-t border-border pt-6 text-[14px] leading-[1.6] text-muted-foreground">
+        <p className="max-w-[66ch]">
+          AES-256-GCM runs locally via the Web Crypto API. Keys are never saved to <code className="font-mono text-[14px] text-foreground">localStorage</code>, sent over a network, or logged. Store important keys in a password manager outside this browser.
         </p>
       </section>
     </div>

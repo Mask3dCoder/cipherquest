@@ -33,7 +33,7 @@ interface CommandPaletteProps {
 const NAV_COMMANDS = [
   { label: 'Overview', path: '/', group: 'Workspace', icon: LayoutDashboardIcon },
   { label: 'Challenges', path: '/challenges', group: 'Workspace', icon: ShieldAlertIcon },
-  { label: 'Leaderboard', path: '/leaderboard', group: 'Workspace', icon: TrophyIcon },
+  { label: 'Progress', path: '/progress', group: 'Workspace', icon: TrophyIcon },
   { label: 'Encryption Lab', path: '/encrypt', group: 'Cryptography', icon: LockIcon },
   { label: 'Decryption Lab', path: '/decrypt', group: 'Cryptography', icon: UnlockIcon },
   { label: 'Cipher Explorer', path: '/explorer', group: 'Cryptography', icon: CompassIcon },
@@ -87,7 +87,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 >
                   <ShieldAlertIcon className={meta.accentClass} />
                   <span>{meta.label}</span>
-                  <CommandShortcut className="font-mono">{meta.count}</CommandShortcut>
+                  <CommandShortcut className="tabular-nums">{meta.count}</CommandShortcut>
                 </CommandItem>
               )
             })}

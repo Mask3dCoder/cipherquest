@@ -34,7 +34,7 @@ function PageFallback() {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-[40vh] items-center justify-center text-[13px] text-muted-foreground"
+      className="flex min-h-[40vh] items-center justify-center text-[14px] text-muted-foreground"
     >
       Loading workspace…
     </div>
@@ -61,6 +61,7 @@ export function App() {
               <Route path="encrypt" element={withBoundary(<EncryptionLabPage />)} />
               <Route path="decrypt" element={withBoundary(<DecryptionLabPage />)} />
               <Route path="explorer" element={withBoundary(<CipherExplorerPage />)} />
+              <Route path="progress" element={withBoundary(<LeaderboardPage />)} />
               <Route path="leaderboard" element={withBoundary(<LeaderboardPage />)} />
               <Route path="learn" element={withBoundary(<LearningCentrePage />)} />
               <Route path="settings" element={withBoundary(<SettingsPage />)} />

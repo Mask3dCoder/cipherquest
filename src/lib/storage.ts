@@ -36,10 +36,11 @@ export interface AppSettings {
 }
 
 export interface PersistedState {
-  version: 2
+  version: 3
   operatorName: string
   completedIds: string[]
   hintUsedIds: string[]
+  hintStageById: Partial<Record<string, 1 | 2>>
   currentLevelByDifficulty: Record<Difficulty, number>
   attempts: { total: number; correct: number }
   activityLog: ActivityItem[]
@@ -53,7 +54,8 @@ export interface StorageLike {
   removeItem: (key: string) => void
 }
 
-export const STORAGE_KEY = 'cipherquest_state_v2'
+export const STORAGE_KEY_V2 = 'cipherquest_state_v2'
+export const STORAGE_KEY = 'cipherquest_state_v3'
 export const MAX_BACKUP_BYTES = 512 * 1024 // 512 KB
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -63,10 +65,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
 }
 
 export const EMPTY_STATE: PersistedState = {
-  version: 2,
+  version: 3,
   operatorName: '',
   completedIds: [],
   hintUsedIds: [],
+  hintStageById: {},
   currentLevelByDifficulty: {
     beginner: 0,
     intermediate: 0,
@@ -106,6 +109,26 @@ function dedupeValidIds(raw: unknown): string[] {
     }
   }
   return Array.from(seen)
+}
+
+function sanitizeHintStageMap(raw: unknown, fallbackHintIds: string[] = []): Record<string, 1 | 2> {
+  const result: Record<string, 1 | 2> = {}
+  if (isRecord(raw)) {
+    for (const [key, val] of Object.entries(raw)) {
+      if (!VALID_CHALLENGE_IDS.has(key)) continue
+      if (val === 1 || val === 2) {
+        result[key] = val
+      } else if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
+        result[key] = val >= 2 ? 2 : 1
+      }
+    }
+  }
+  for (const id of fallbackHintIds) {
+    if (VALID_CHALLENGE_IDS.has(id) && !result[id]) {
+      result[id] = 1
+    }
+  }
+  return result
 }
 
 function sanitizeLevelMap(raw: unknown): Record<Difficulty, number> {
@@ -223,6 +246,90 @@ function sanitizeLeaderboard(raw: unknown): LeaderboardEntry[] {
   return clean
 }
 
+export interface AchievementProgress {
+  name: string
+  requirement: string
+  unlocked: boolean
+  current: number
+  target: number
+  progressLabel: string
+}
+
+export function computeAchievementProgress(
+  completedIds: string[],
+  hintUsedIds: string[],
+): AchievementProgress[] {
+  const completedSet = new Set(completedIds)
+  const hintSet = new Set(hintUsedIds)
+  const noHintSolves = completedIds.filter((id) => !hintSet.has(id)).length
+  const solvedTypes = new Set(
+    completedIds
+      .map((id) => CHALLENGE_BY_ID.get(id)?.cipherType)
+      .filter((t): t is string => Boolean(t)),
+  ).size
+
+  const buildTier = (diff: Difficulty, name: string, requirement: string): AchievementProgress => {
+    const tierIds = CHALLENGES.filter((c) => c.difficulty === diff).map((c) => c.id)
+    const current = tierIds.filter((id) => completedSet.has(id)).length
+    const target = tierIds.length
+    return {
+      name,
+      requirement,
+      unlocked: current === target,
+      current,
+      target,
+      progressLabel: `${current} of ${target} solved`,
+    }
+  }
+
+  return [
+    {
+      name: 'First Crack',
+      requirement: 'Solve any 1 challenge.',
+      unlocked: completedIds.length >= 1,
+      current: Math.min(1, completedIds.length),
+      target: 1,
+      progressLabel: `${Math.min(1, completedIds.length)} of 1 solved`,
+    },
+    buildTier('beginner', 'Beginner Cleared', 'Solve all 5 Beginner challenges.'),
+    buildTier('intermediate', 'Intermediate Cleared', 'Solve all 10 Intermediate challenges.'),
+    buildTier('advanced', 'Advanced Cleared', 'Solve all 15 Advanced challenges.'),
+    buildTier('expert', 'Expert Cleared', 'Solve all 20 Expert challenges.'),
+    {
+      name: 'Blind Analyst',
+      requirement: 'Solve 3 challenges without using a hint.',
+      unlocked: noHintSolves >= 3,
+      current: Math.min(3, noHintSolves),
+      target: 3,
+      progressLabel: `${Math.min(3, noHintSolves)} of 3 without hints`,
+    },
+    {
+      name: 'Cipher Polyglot',
+      requirement: 'Solve 4 distinct cipher types.',
+      unlocked: solvedTypes >= 4,
+      current: Math.min(4, solvedTypes),
+      target: 4,
+      progressLabel: `${Math.min(4, solvedTypes)} of 4 cipher types`,
+    },
+    {
+      name: 'Signal Veteran',
+      requirement: 'Solve 25 total challenges.',
+      unlocked: completedIds.length >= 25,
+      current: Math.min(25, completedIds.length),
+      target: 25,
+      progressLabel: `${Math.min(25, completedIds.length)} of 25 solved`,
+    },
+    {
+      name: 'Master Cryptanalyst',
+      requirement: 'Solve all 50 CipherQuest challenges.',
+      unlocked: completedIds.length === CHALLENGES.length,
+      current: completedIds.length,
+      target: CHALLENGES.length,
+      progressLabel: `${completedIds.length} of ${CHALLENGES.length} solved`,
+    },
+  ]
+}
+
 export function computeAchievements(completedIds: string[], hintUsedIds: string[]): string[] {
   const completedSet = new Set(completedIds)
   const hintSet = new Set(hintUsedIds)
@@ -323,17 +430,48 @@ export function recomputeOperatorLeaderboardEntry(
   return next
 }
 
+export function hasSavedProgress(state: PersistedState): boolean {
+  return (
+    state.completedIds.length > 0 ||
+    state.hintUsedIds.length > 0 ||
+    state.attempts.total > 0 ||
+    state.activityLog.length > 0 ||
+    state.leaderboard.length > 0
+  )
+}
+
 export function loadPersistedState(storage: StorageLike): PersistedState {
   try {
-    const rawV2 = storage.getItem(STORAGE_KEY)
+    const rawV3 = storage.getItem(STORAGE_KEY)
+    if (rawV3) {
+      const parsed: unknown = JSON.parse(rawV3)
+      if (!isRecord(parsed)) return EMPTY_STATE
+      const hintUsedIds = dedupeValidIds(parsed.hintUsedIds)
+      return {
+        version: 3,
+        operatorName: typeof parsed.operatorName === 'string' ? parsed.operatorName.trim().slice(0, 32) : '',
+        completedIds: dedupeValidIds(parsed.completedIds),
+        hintUsedIds,
+        hintStageById: sanitizeHintStageMap(parsed.hintStageById, hintUsedIds),
+        currentLevelByDifficulty: sanitizeLevelMap(parsed.currentLevelByDifficulty),
+        attempts: sanitizeAttempts(parsed.attempts),
+        activityLog: sanitizeActivityLog(parsed.activityLog),
+        leaderboard: sanitizeLeaderboard(parsed.leaderboard),
+        settings: sanitizeSettings(parsed.settings),
+      }
+    }
+
+    const rawV2 = storage.getItem(STORAGE_KEY_V2)
     if (rawV2) {
       const parsed: unknown = JSON.parse(rawV2)
       if (!isRecord(parsed)) return EMPTY_STATE
+      const hintUsedIds = dedupeValidIds(parsed.hintUsedIds)
       return {
-        version: 2,
+        version: 3,
         operatorName: typeof parsed.operatorName === 'string' ? parsed.operatorName.trim().slice(0, 32) : '',
         completedIds: dedupeValidIds(parsed.completedIds),
-        hintUsedIds: dedupeValidIds(parsed.hintUsedIds),
+        hintUsedIds,
+        hintStageById: sanitizeHintStageMap(undefined, hintUsedIds),
         currentLevelByDifficulty: sanitizeLevelMap(parsed.currentLevelByDifficulty),
         attempts: sanitizeAttempts(parsed.attempts),
         activityLog: sanitizeActivityLog(parsed.activityLog),
@@ -455,13 +593,14 @@ export function parseBackupJson(
   const completedIds = dedupeValidIds(parsed.completedIds)
   const hintUsedIds = dedupeValidIds(parsed.hintUsedIds)
   const nextState: PersistedState = {
-    version: 2,
+    version: 3,
     operatorName:
       typeof parsed.operatorName === 'string'
         ? parsed.operatorName.trim().slice(0, 32)
         : fallback.operatorName,
     completedIds,
     hintUsedIds,
+    hintStageById: sanitizeHintStageMap(parsed.hintStageById, hintUsedIds),
     currentLevelByDifficulty: sanitizeLevelMap(parsed.currentLevelByDifficulty),
     attempts: isRecord(parsed.attempts) ? sanitizeAttempts(parsed.attempts) : fallback.attempts,
     activityLog: Array.isArray(parsed.activityLog)

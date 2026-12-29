@@ -3,6 +3,10 @@ import {
   EMPTY_STATE,
   MAX_BACKUP_BYTES,
   STORAGE_KEY,
+  STORAGE_KEY_V2,
+  computeAchievementProgress,
+  computeScore,
+  hasSavedProgress,
   loadPersistedState,
   parseBackupJson,
   recomputeOperatorLeaderboardEntry,
@@ -126,5 +130,131 @@ describe('storage migration & backup reliability', () => {
       { total: 2, correct: 2 },
     )
     expect(cleared).toHaveLength(0)
+  })
+
+  it('reports saved progress accurately for greeting state', () => {
+    expect(hasSavedProgress(EMPTY_STATE)).toBe(false)
+    expect(hasSavedProgress({ ...EMPTY_STATE, operatorName: 'elliot' })).toBe(false)
+    expect(hasSavedProgress({ ...EMPTY_STATE, completedIds: ['beginner-1'] })).toBe(true)
+    expect(hasSavedProgress({ ...EMPTY_STATE, hintUsedIds: ['beginner-1'] })).toBe(true)
+    expect(hasSavedProgress({ ...EMPTY_STATE, attempts: { total: 1, correct: 0 } })).toBe(true)
+    expect(
+      hasSavedProgress({
+        ...EMPTY_STATE,
+        activityLog: [
+          {
+            id: 'a1',
+            challengeId: 'beginner-1',
+            difficulty: 'beginner',
+            level: 1,
+            title: 'First Intercept',
+            cipherType: 'Caesar',
+            timestamp: '2026-01-01T00:00:00.000Z',
+            usedHint: false,
+            points: 100,
+          },
+        ],
+      }),
+    ).toBe(true)
+    expect(
+      hasSavedProgress({
+        ...EMPTY_STATE,
+        leaderboard: [
+          {
+            id: 'op-elliot',
+            name: 'elliot',
+            solvedCount: 1,
+            score: 100,
+            highestDifficulty: 'beginner',
+            highestLevel: 1,
+            accuracy: 100,
+            achievements: ['First Crack'],
+            lastActive: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      }),
+    ).toBe(true)
+  })
+
+  it('applies -20% hint penalty in computeScore', () => {
+    expect(computeScore(['beginner-1'], [])).toBe(100)
+    expect(computeScore(['beginner-1'], ['beginner-1'])).toBe(80)
+  })
+
+  it('migrates v2 storage cleanly to v3 while keeping previously revealed hints visible', () => {
+    const v2Storage = createMemoryStorage({
+      [STORAGE_KEY_V2]: JSON.stringify({
+        version: 2,
+        operatorName: 'elliot',
+        completedIds: ['beginner-1'],
+        hintUsedIds: ['beginner-2'],
+        currentLevelByDifficulty: { beginner: 1, intermediate: 0, advanced: 0, expert: 0 },
+        attempts: { total: 2, correct: 1 },
+        activityLog: [],
+        leaderboard: [],
+        settings: { reducedMotion: false, groupSpacing: true, showMetadata: true },
+      }),
+    })
+
+    const migrated = loadPersistedState(v2Storage)
+    expect(migrated.version).toBe(3)
+    expect(migrated.operatorName).toBe('elliot')
+    expect(migrated.completedIds).toEqual(['beginner-1'])
+    expect(migrated.hintUsedIds).toEqual(['beginner-2'])
+    expect(migrated.hintStageById).toEqual({ 'beginner-2': 1 })
+  })
+
+  it('persists hintStageById in v3 and supports importing v2 and v3 backups', () => {
+    const v3Storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        version: 3,
+        completedIds: [],
+        hintUsedIds: ['beginner-3'],
+        hintStageById: { 'beginner-3': 2, 'invalid-id': 2 },
+      }),
+    })
+    const loaded = loadPersistedState(v3Storage)
+    expect(loaded.hintStageById).toEqual({ 'beginner-3': 2 })
+
+    const v2Backup = parseBackupJson(
+      JSON.stringify({ version: 2, completedIds: ['beginner-1'], hintUsedIds: ['beginner-1'] }),
+      EMPTY_STATE,
+    )
+    expect(v2Backup.ok).toBe(true)
+    if (v2Backup.ok) {
+      expect(v2Backup.state.version).toBe(3)
+      expect(v2Backup.state.hintStageById).toEqual({ 'beginner-1': 1 })
+    }
+
+    const v3Backup = parseBackupJson(
+      JSON.stringify({
+        version: 3,
+        completedIds: [],
+        hintUsedIds: ['beginner-3'],
+        hintStageById: { 'beginner-3': 2 },
+      }),
+      EMPTY_STATE,
+    )
+    expect(v3Backup.ok).toBe(true)
+    if (v3Backup.ok) {
+      expect(v3Backup.state.hintStageById).toEqual({ 'beginner-3': 2 })
+    }
+  })
+
+  it('computes locked and unlocked achievement progress accurately', () => {
+    const progress = computeAchievementProgress(['beginner-1', 'beginner-2', 'beginner-3'], ['beginner-2'])
+    const firstCrack = progress.find((a) => a.name === 'First Crack')!
+    const polyglot = progress.find((a) => a.name === 'Cipher Polyglot')!
+    const blind = progress.find((a) => a.name === 'Blind Analyst')!
+    const beginner = progress.find((a) => a.name === 'Beginner Cleared')!
+
+    expect(firstCrack.unlocked).toBe(true)
+    expect(firstCrack.progressLabel).toBe('1 of 1 solved')
+    expect(polyglot.unlocked).toBe(false)
+    expect(polyglot.progressLabel).toBe('3 of 4 cipher types')
+    expect(blind.unlocked).toBe(false)
+    expect(blind.progressLabel).toBe('2 of 3 without hints')
+    expect(beginner.unlocked).toBe(false)
+    expect(beginner.progressLabel).toBe('3 of 5 solved')
   })
 })

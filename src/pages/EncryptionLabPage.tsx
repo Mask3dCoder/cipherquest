@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
   ArrowRightIcon,
+  CheckIcon,
   EyeIcon,
   EyeOffIcon,
-  KeyRoundIcon,
   LockIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
@@ -14,6 +16,7 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { AlgorithmSelect } from '@/components/lab/AlgorithmSelect'
 import { CopyButton } from '@/components/shared/CopyButton'
@@ -46,13 +49,16 @@ export function EncryptionLabPage() {
   const [algorithm, setAlgorithm] = useState<AlgorithmId>('aes-256-gcm')
   const [plaintext, setPlaintext] = useState('')
   const [aesKey, setAesKey] = useState('')
+  const [keyGenerated, setKeyGenerated] = useState(false)
   const [showKey, setShowKey] = useState(false)
   const [caesarShift, setCaesarShift] = useState('3')
   const [vigenereKey, setVigenereKey] = useState('KEY')
   const [columns, setColumns] = useState('4')
   const [output, setOutput] = useState('')
+  const [isOutputStale, setIsOutputStale] = useState(false)
   const [aesMeta, setAesMeta] = useState<AesEncryptResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [keyError, setKeyError] = useState<string | null>(null)
+  const [messageError, setMessageError] = useState<string | null>(null)
   const [isWorking, setIsWorking] = useState(false)
 
   useEffect(() => {
@@ -64,24 +70,41 @@ export function EncryptionLabPage() {
 
   const meta = ALGORITHM_MAP[algorithm]
 
+  const markStale = () => {
+    if (output) setIsOutputStale(true)
+  }
+
+  const activeKeyValue =
+    meta.keyType === 'aes-key'
+      ? aesKey
+      : meta.keyType === 'shift'
+        ? caesarShift
+        : meta.keyType === 'keyword'
+          ? vigenereKey
+          : meta.keyType === 'columns'
+            ? columns
+            : ''
+
   const handleGenerateKey = async () => {
     try {
       const key = await generateAes256Key()
       setAesKey(key)
+      setKeyGenerated(true)
       setShowKey(true)
-      setError(null)
-      toast.success('256-bit key generated locally')
+      setKeyError(null)
+      markStale()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate key.')
+      setKeyError(err instanceof Error ? err.message : 'Unable to generate key.')
     }
   }
 
   const handleEncrypt = async () => {
-    setError(null)
+    setKeyError(null)
+    setMessageError(null)
     setAesMeta(null)
 
     if (!plaintext) {
-      setError('Enter plaintext to transform.')
+      setMessageError('Enter a message to transform.')
       return
     }
 
@@ -90,21 +113,42 @@ export function EncryptionLabPage() {
       let result = ''
       switch (algorithm) {
         case 'aes-256-gcm': {
-          const enc = await aesGcmEncrypt(plaintext, aesKey)
-          result = enc.payload
-          setAesMeta(enc)
+          if (!aesKey.trim()) {
+            setKeyError('Generate or paste a 256-bit Base64 key before encrypting.')
+            setIsWorking(false)
+            return
+          }
+          try {
+            const enc = await aesGcmEncrypt(plaintext, aesKey)
+            result = enc.payload
+            setAesMeta(enc)
+          } catch (err) {
+            setKeyError(err instanceof Error ? err.message : 'Invalid AES-256 key.')
+            setOutput('')
+            setIsOutputStale(false)
+            setIsWorking(false)
+            return
+          }
           break
         }
         case 'caesar': {
           const shift = Number(caesarShift)
           if (!caesarShift.trim() || !Number.isInteger(shift) || shift < 1 || shift > 25) {
-            throw new Error('Caesar shift must be a whole number between 1 and 25.')
+            setKeyError('Enter a whole number between 1 and 25.')
+            setIsWorking(false)
+            return
           }
           result = caesarEncrypt(plaintext, shift)
           break
         }
         case 'vigenere':
-          result = vigenereEncrypt(plaintext, vigenereKey)
+          try {
+            result = vigenereEncrypt(plaintext, vigenereKey)
+          } catch (err) {
+            setKeyError(err instanceof Error ? err.message : 'Enter a valid keyword.')
+            setIsWorking(false)
+            return
+          }
           break
         case 'rot13':
           result = rot13(plaintext)
@@ -115,7 +159,9 @@ export function EncryptionLabPage() {
         case 'transposition': {
           const cols = Number(columns)
           if (!columns.trim() || !Number.isInteger(cols) || cols < 2 || cols > 20) {
-            throw new Error('Column count must be a whole number between 2 and 20.')
+            setKeyError('Enter a whole number between 2 and 20.')
+            setIsWorking(false)
+            return
           }
           result = columnarTranspositionEncrypt(plaintext, cols)
           break
@@ -137,10 +183,11 @@ export function EncryptionLabPage() {
           break
       }
       setOutput(result)
-      toast.success(`${meta.shortName} complete`)
+      setIsOutputStale(false)
     } catch (err) {
       setOutput('')
-      setError(err instanceof Error ? err.message : 'Encryption failed.')
+      setIsOutputStale(false)
+      setMessageError(err instanceof Error ? err.message : 'Encryption failed.')
     } finally {
       setIsWorking(false)
     }
@@ -149,191 +196,216 @@ export function EncryptionLabPage() {
   const handleClear = () => {
     setPlaintext('')
     setOutput('')
+    setIsOutputStale(false)
     setAesMeta(null)
-    setError(null)
+    setKeyGenerated(false)
+    setKeyError(null)
+    setMessageError(null)
   }
 
   const handleSendToDecrypt = () => {
     if (!output) return
     setLabHandoff({ algorithm, text: output })
     if (algorithm === 'aes-256-gcm') {
-      toast.info('Payload transferred — paste your key manually in Decryption Lab.')
+      toast.info('Message copied to Decryption Lab — paste your key separately.')
     }
     navigate('/decrypt')
   }
 
-  const postureLabel =
+  const postureText =
     meta.group === 'modern'
-      ? 'Authenticated AEAD'
+      ? 'Authenticated encryption (AEAD) protects privacy and detects tampering using a fresh 96-bit random IV (nonce) per message.'
       : meta.group === 'encoding'
-        ? 'Encoding · Not encryption'
-        : 'Classical · Educational'
+        ? 'Public encoding — anyone can reverse it without a key. Not encryption.'
+        : 'Classical cipher for learning only. Do not use for private data.'
 
   return (
-    <div className="flex flex-col gap-6 animate-cq-enter">
+    <div className="flex flex-col gap-4 animate-cq-enter">
       <PageHeader
         title="Encryption Lab"
-        description="Run authenticated AES-256-GCM encryption via Web Crypto API or transform text with classical ciphers and encodings. Keys never leave this tab."
+        description="Encrypt or encode text in this browser. Keys never leave this tab."
       />
 
-      {/* Unified Split-Pane Cryptographic Instrument */}
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {/* Control Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/70 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
+        {/* Left: Guided 1 → 2 → 3 → 4 Steps */}
+        <div className="flex min-w-0 flex-col gap-3.5 lg:col-span-6">
+          {/* Step 1: Choose method */}
+          <section className="flex flex-col gap-2 border-b border-border pb-3">
+            <Label htmlFor="enc-algorithm" className="text-[16px] font-semibold text-foreground">
+              1. Choose method
+            </Label>
             <AlgorithmSelect
               id="enc-algorithm"
               value={algorithm}
               onValueChange={(next) => {
                 setAlgorithm(next)
                 setOutput('')
+                setIsOutputStale(false)
                 setAesMeta(null)
-                setError(null)
+                setKeyGenerated(false)
+                setKeyError(null)
+                setMessageError(null)
               }}
             />
-
-            <span
+            <p
               className={cn(
-                'inline-flex items-center gap-1.5 text-[12px]',
-                meta.group === 'modern' ? 'text-signal-green' : 'text-signal-amber',
+                'inline-flex items-start gap-2 text-[14px] leading-[1.45]',
+                meta.group === 'modern' ? 'text-solved' : 'text-hint',
               )}
             >
               {meta.group === 'modern' ? (
-                <ShieldCheckIcon className="size-3.5" />
+                <ShieldCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               ) : (
-                <span className="size-1.5 rounded-full bg-signal-amber" />
+                <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               )}
-              {postureLabel}
-            </span>
-          </div>
+              <span>{postureText}</span>
+            </p>
+          </section>
 
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={handleClear} className="h-8 text-muted-foreground hover:text-foreground">
-              <Trash2Icon data-icon="inline-start" />
-              Clear
-            </Button>
-            <Button onClick={handleEncrypt} disabled={isWorking} size="sm" className="h-8 px-4">
-              <LockIcon data-icon="inline-start" />
-              {isWorking ? 'Processing...' : meta.group === 'encoding' ? 'Encode' : 'Encrypt'}
-            </Button>
-          </div>
-        </div>
+          {/* Step 2: Key */}
+          <section className="flex flex-col gap-2 border-b border-border pb-3">
+            <span className="text-[16px] font-semibold text-foreground">2. Key</span>
 
-        {/* Contextual Key Bar */}
-        <div className="flex flex-col gap-2 border-b border-border bg-card/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          {meta.keyType === 'aes-key' && (
-            <>
-              <div className="flex flex-1 items-center gap-2 min-w-0">
-                <KeyRoundIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            {meta.keyType === 'aes-key' && (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+                    <Input
+                      id="enc-aes-key"
+                      type={showKey ? 'text' : 'password'}
+                      value={aesKey}
+                      onChange={(e) => {
+                        setAesKey(e.target.value)
+                        setKeyGenerated(false)
+                        setKeyError(null)
+                        markStale()
+                      }}
+                      placeholder="Paste or generate a 256-bit key"
+                      aria-label="256-bit Base64 key"
+                      aria-invalid={Boolean(keyError)}
+                      aria-describedby={keyError ? 'enc-key-error' : 'enc-key-note'}
+                      className="flex-1 font-mono"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setShowKey((v) => !v)}
+                      aria-label={showKey ? 'Hide key' : 'Show key'}
+                    >
+                      {showKey ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                    </Button>
+                  </div>
+                  <Button type="button" variant="outline" size="default" onClick={handleGenerateKey}>
+                    <RefreshCwIcon data-icon="inline-start" />
+                    Generate key
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <p id="enc-key-note" className="text-[14px] text-hint">
+                    Save this key outside the browser. A lost key cannot be recovered.
+                  </p>
+                  {keyGenerated && (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="inline-flex items-center gap-1.5 text-[14px] font-medium text-solved"
+                    >
+                      <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+                      256-bit key generated
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+
+            {meta.keyType === 'shift' && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="enc-caesar-shift" className="text-[14px] text-muted-foreground">
+                  Shift (1–25)
+                </Label>
                 <Input
-                  id="enc-aes-key"
-                  type={showKey ? 'text' : 'password'}
-                  value={aesKey}
-                  onChange={(e) => setAesKey(e.target.value)}
-                  placeholder="256-bit Base64 key (generate or paste)"
-                  aria-label="256-bit Base64 key"
-                  className="h-8 max-w-md flex-1 bg-background font-mono text-[12px]"
-                  autoComplete="off"
+                  id="enc-caesar-shift"
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={caesarShift}
+                  aria-invalid={Boolean(keyError)}
+                  onChange={(e) => {
+                    setCaesarShift(e.target.value)
+                    setKeyError(null)
+                    markStale()
+                  }}
+                  className="w-24 font-mono"
+                />
+              </div>
+            )}
+
+            {meta.keyType === 'keyword' && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="enc-vig-key" className="text-[14px] text-muted-foreground">
+                  Keyword (letters A–Z)
+                </Label>
+                <Input
+                  id="enc-vig-key"
+                  value={vigenereKey}
+                  aria-invalid={Boolean(keyError)}
+                  onChange={(e) => {
+                    setVigenereKey(e.target.value)
+                    setKeyError(null)
+                    markStale()
+                  }}
+                  placeholder="e.g., SECRET"
+                  className="w-52 font-mono"
                   spellCheck={false}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setShowKey((v) => !v)}
-                  aria-label={showKey ? 'Hide key' : 'Show key'}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  {showKey ? <EyeOffIcon className="size-3.5" /> : <EyeIcon className="size-3.5" />}
-                </Button>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="xs" onClick={handleGenerateKey} className="h-7">
-                  <RefreshCwIcon data-icon="inline-start" />
-                  Generate Key
-                </Button>
-                <CopyButton
-                  value={aesKey}
-                  label="Copy Key"
-                  toastMessage="AES-256 key copied — store securely"
-                  variant="ghost"
-                  size="xs"
+            )}
+
+            {meta.keyType === 'columns' && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="enc-cols" className="text-[14px] text-muted-foreground">
+                  Columns (2–20)
+                </Label>
+                <Input
+                  id="enc-cols"
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={columns}
+                  aria-invalid={Boolean(keyError)}
+                  onChange={(e) => {
+                    setColumns(e.target.value)
+                    setKeyError(null)
+                    markStale()
+                  }}
+                  className="w-24 font-mono"
                 />
-                <span className="hidden text-[11px] text-muted-foreground xl:inline">
-                  Never saved
-                </span>
               </div>
-            </>
-          )}
+            )}
 
-          {meta.keyType === 'shift' && (
-            <div className="flex items-center gap-3">
-              <label htmlFor="enc-caesar-shift" className="text-[12px] text-muted-foreground">
-                Shift (1–25)
-              </label>
-              <Input
-                id="enc-caesar-shift"
-                type="number"
-                min={1}
-                max={25}
-                value={caesarShift}
-                onChange={(e) => setCaesarShift(e.target.value)}
-                className="h-8 w-20 bg-background font-mono text-[12px]"
-              />
-            </div>
-          )}
+            {meta.keyType === 'none' && (
+              <p className="text-[14px] text-muted-foreground">{meta.keyLabel}</p>
+            )}
 
-          {meta.keyType === 'keyword' && (
-            <div className="flex items-center gap-3">
-              <label htmlFor="enc-vig-key" className="text-[12px] text-muted-foreground">
-                Keyword
-              </label>
-              <Input
-                id="enc-vig-key"
-                value={vigenereKey}
-                onChange={(e) => setVigenereKey(e.target.value)}
-                placeholder="e.g., SECRET"
-                className="h-8 w-52 bg-background font-mono text-[12px]"
-                spellCheck={false}
-              />
-            </div>
-          )}
+            {keyError && (
+              <p id="enc-key-error" role="alert" className="inline-flex items-start gap-2 text-[14px] text-error">
+                <AlertCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{keyError}</span>
+              </p>
+            )}
+          </section>
 
-          {meta.keyType === 'columns' && (
-            <div className="flex items-center gap-3">
-              <label htmlFor="enc-cols" className="text-[12px] text-muted-foreground">
-                Columns (2–20)
-              </label>
-              <Input
-                id="enc-cols"
-                type="number"
-                min={2}
-                max={20}
-                value={columns}
-                onChange={(e) => setColumns(e.target.value)}
-                className="h-8 w-20 bg-background font-mono text-[12px]"
-              />
-            </div>
-          )}
-
-          {meta.keyType === 'none' && (
-            <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <KeyRoundIcon className="size-3.5" />
-              <span>{meta.keyLabel}</span>
-            </div>
-          )}
-        </div>
-
-        {/* 50 / 50 Split Transformation Panes */}
-        <div className="grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          {/* Left: Plaintext */}
-          <div className="flex min-h-[340px] flex-col bg-card">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 text-[12px] text-muted-foreground">
-              <label htmlFor="enc-plaintext" className="font-medium">
-                Plaintext
-              </label>
+          {/* Step 3: Message */}
+          <section className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="enc-plaintext" className="text-[16px] font-semibold text-foreground">
+                3. Message
+              </Label>
               {state.settings.showMetadata && (
-                <span className="font-mono text-[11px] tabular-nums">
+                <span className="text-[14px] text-muted-foreground tabular-nums">
                   {plaintext.length} chars · {getUtf8ByteLength(plaintext)} B
                 </span>
               )}
@@ -341,87 +413,127 @@ export function EncryptionLabPage() {
             <Textarea
               id="enc-plaintext"
               value={plaintext}
-              onChange={(e) => setPlaintext(e.target.value)}
-              placeholder="Enter plaintext to encrypt or encode..."
-              className="flex-1 resize-none rounded-none border-0 bg-transparent p-4 font-mono text-[13px] leading-relaxed shadow-none focus-visible:ring-0"
+              onChange={(e) => {
+                setPlaintext(e.target.value)
+                setMessageError(null)
+                markStale()
+              }}
+              placeholder="Enter text to encrypt or encode..."
+              aria-invalid={Boolean(messageError)}
+              aria-describedby={messageError ? 'enc-message-error' : undefined}
+              className="min-h-[88px] max-h-[132px] resize-y font-mono text-[15px] lg:min-h-[112px] lg:max-h-[160px]"
             />
+            {messageError && (
+              <p id="enc-message-error" role="alert" className="inline-flex items-start gap-2 text-[14px] text-error">
+                <AlertCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{messageError}</span>
+              </p>
+            )}
+          </section>
+
+          {/* Step 4: Run */}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <span className="text-[16px] font-semibold text-foreground">4.</span>
+            <Button onClick={handleEncrypt} disabled={isWorking} aria-busy={isWorking} size="default">
+              <LockIcon data-icon="inline-start" />
+              {isWorking ? 'Processing...' : meta.group === 'encoding' ? 'Encode' : 'Encrypt'}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={handleClear}>
+              <Trash2Icon data-icon="inline-start" />
+              Clear
+            </Button>
+          </div>
+        </div>
+
+        {/* Right: Output Pane */}
+        <section className="flex min-w-0 flex-col gap-3 rounded-[6px] border border-border bg-surface p-4 lg:col-span-6 lg:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <h2 className="text-[20px] font-semibold text-foreground">
+              {meta.group === 'encoding' ? 'Encoded message' : 'Encrypted message'}
+            </h2>
+            {output && !isOutputStale && (
+              <span role="status" aria-live="polite" className="sr-only">
+                {meta.group === 'encoding' ? 'Encoded message ready.' : 'Encrypted message ready.'}
+              </span>
+            )}
+            {isOutputStale && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint"
+              >
+                <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
+                Out of date — run again
+              </span>
+            )}
           </div>
 
-          {/* Right: Ciphertext / Output */}
-          <div className="flex min-h-[340px] flex-col bg-surface-recessed">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 text-[12px] text-muted-foreground">
-              <span className="font-medium">
-                {meta.group === 'encoding' ? 'Encoded output' : 'Ciphertext'}
-              </span>
-              <div className="flex items-center gap-1">
-                <CopyButton
-                  value={output}
-                  label="Copy"
-                  toastMessage="Output copied"
-                  variant="ghost"
-                  size="xs"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  disabled={!output}
-                  onClick={handleSendToDecrypt}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <UnlockIcon data-icon="inline-start" />
-                  Verify in Decryption Lab
-                </Button>
-              </div>
-            </div>
+          <div className="flex min-h-[120px] flex-1 flex-col justify-between gap-4 lg:min-h-[180px]">
+            {output ? (
+              <p
+                className={cn(
+                  'select-all break-all whitespace-pre-wrap font-mono text-[15px] leading-[1.6]',
+                  isOutputStale ? 'text-muted-foreground' : 'text-foreground',
+                )}
+              >
+                {output}
+              </p>
+            ) : (
+              <p className="text-[14px] leading-[1.6] text-muted-foreground">
+                Your result will appear here after step 4.
+              </p>
+            )}
 
-            <div className="flex flex-1 flex-col justify-between gap-4 p-4">
-              {error ? (
-                <div role="alert" className="border-l-2 border-destructive pl-3 text-[13px] text-destructive">
-                  {error}
+            {output && (
+              <div className="flex flex-col gap-3 border-t border-border pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CopyButton
+                    value={output}
+                    label="Copy message"
+                    toastMessage="Message copied"
+                    variant="outline"
+                    size="sm"
+                  />
+                  {meta.keyType !== 'none' && activeKeyValue && (
+                    <CopyButton
+                      value={activeKeyValue}
+                      label="Copy key"
+                      toastMessage="Key copied — share it separately"
+                      variant="outline"
+                      size="sm"
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSendToDecrypt}
+                  >
+                    <UnlockIcon data-icon="inline-start" />
+                    Decrypt this
+                  </Button>
                 </div>
-              ) : output ? (
-                <p className="select-all break-all whitespace-pre-wrap font-mono text-[13px] leading-relaxed text-primary">
-                  {output}
-                </p>
-              ) : (
-                <p className="font-mono text-[12px] text-muted-foreground/60">
-                  Output appears here after running {meta.group === 'encoding' ? 'encode' : 'encrypt'}.
-                </p>
-              )}
 
-              <div className="flex flex-col gap-2">
+                {meta.keyType !== 'none' && (
+                  <p className="text-[14px] text-hint">
+                    Share the key separately from the encrypted message.
+                  </p>
+                )}
+
                 {aesMeta && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/70 pt-3 font-mono text-[11px] text-muted-foreground tabular-nums">
-                    <span>Format <span className="text-foreground">CQ1</span></span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-muted-foreground tabular-nums">
+                    <span>Format <span className="font-mono text-foreground">CQ1</span></span>
                     <span>IV <span className="text-foreground">{aesMeta.ivBits}-bit</span></span>
                     <span>Tag <span className="text-foreground">{aesMeta.tagBits}-bit GCM</span></span>
                     <span>
-                      {aesMeta.plaintextBytes} B <ArrowRightIcon className="mx-0.5 inline size-3" /> {aesMeta.ciphertextBytes} B
+                      {aesMeta.plaintextBytes} B <ArrowRightIcon className="mx-0.5 inline size-4" aria-hidden="true" /> {aesMeta.ciphertextBytes} B
                     </span>
                   </div>
                 )}
-                {output && !aesMeta && state.settings.showMetadata && (
-                  <div className="border-t border-border/70 pt-3 font-mono text-[11px] text-muted-foreground tabular-nums">
-                    {output.length} chars · {getUtf8ByteLength(output)} B
-                  </div>
-                )}
               </div>
-            </div>
+            )}
           </div>
-        </div>
-      </div>
-
-      {/* Quiet technical note below instrument */}
-      <div className="flex flex-col justify-between gap-2 text-[12px] leading-relaxed text-muted-foreground sm:flex-row sm:items-center">
-        <p className="max-w-3xl">
-          {meta.warning ?? meta.summary}
-        </p>
-        {meta.formula && (
-          <code className="shrink-0 font-mono text-[11px] text-muted-foreground">
-            {meta.formula}
-          </code>
-        )}
+        </section>
       </div>
     </div>
   )

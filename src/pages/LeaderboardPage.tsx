@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckIcon } from 'lucide-react'
+import { ArrowRightIcon, CheckIcon, LockIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -12,199 +12,230 @@ import {
 } from '@/components/ui/table'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { useApp } from '@/context/AppContext'
-import { DIFFICULTIES, DIFFICULTY_META, type Difficulty } from '@/data/challenges'
+import {
+  CHALLENGES,
+  DIFFICULTIES,
+  DIFFICULTY_META,
+  getChallengesByDifficulty,
+} from '@/data/challenges'
+import { computeAchievementProgress } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 
-const ALL_ACHIEVEMENTS = [
-  { name: 'First Crack', requirement: 'Solve any 1 challenge.' },
-  { name: 'Beginner Cleared', requirement: 'Solve all 5 Beginner challenges.' },
-  { name: 'Intermediate Cleared', requirement: 'Solve all 10 Intermediate challenges.' },
-  { name: 'Advanced Cleared', requirement: 'Solve all 15 Advanced challenges.' },
-  { name: 'Expert Cleared', requirement: 'Solve all 20 Expert challenges.' },
-  { name: 'Blind Analyst', requirement: 'Solve 3 challenges without revealing a hint.' },
-  { name: 'Cipher Polyglot', requirement: 'Solve 4 distinct cipher types.' },
-  { name: 'Signal Veteran', requirement: 'Solve 25 total challenges.' },
-  { name: 'Master Cryptanalyst', requirement: 'Solve all 50 CipherQuest challenges.' },
-]
-
 export function LeaderboardPage() {
-  const { state, earnedAchievements } = useApp()
-  const [filter, setFilter] = useState<'all' | Difficulty>('all')
+  const { state, setActiveDifficulty, totalScore, successRate } = useApp()
 
-  const rankedEntries = useMemo(() => {
-    const filtered =
-      filter === 'all'
-        ? state.leaderboard
-        : state.leaderboard.filter((e) => e.highestDifficulty === filter)
+  const completedSet = useMemo(() => new Set(state.completedIds), [state.completedIds])
+  const achievements = useMemo(
+    () => computeAchievementProgress(state.completedIds, state.hintUsedIds),
+    [state.completedIds, state.hintUsedIds],
+  )
+  const unlockedCount = achievements.filter((a) => a.unlocked).length
 
-    return [...filtered].sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score
-      if (b.solvedCount !== a.solvedCount) return b.solvedCount - a.solvedCount
-      return b.accuracy - a.accuracy
-    })
-  }, [state.leaderboard, filter])
-
-  const earnedSet = new Set(earnedAchievements)
+  const sortedRecords = useMemo(
+    () =>
+      [...state.leaderboard].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score
+        if (b.solvedCount !== a.solvedCount) return b.solvedCount - a.solvedCount
+        return b.accuracy - a.accuracy
+      }),
+    [state.leaderboard],
+  )
 
   return (
     <div className="flex flex-col gap-8 animate-cq-enter">
       <PageHeader
-        title="Leaderboard"
-        description="Local standings computed strictly from your verified solves in this browser. Shared cross-device rankings are not connected."
+        title="Progress"
+        description={
+          state.operatorName
+            ? `Saved only in this browser for ${state.operatorName}. No account or server sync.`
+            : 'Saved only in this browser. No account or server sync.'
+        }
       />
 
-      {/* Underline Tier Filter */}
-      <div
-        role="tablist"
-        aria-label="Filter leaderboard by tier"
-        className="flex items-center gap-6 overflow-x-auto border-b border-border"
-      >
-        {(['all', ...DIFFICULTIES] as Array<'all' | Difficulty>).map((val, idx, arr) => {
-          const isActive = filter === val
-          const label = val === 'all' ? 'All tiers' : DIFFICULTY_META[val].label
-          return (
-            <button
-              key={val}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              tabIndex={isActive ? 0 : -1}
-              onClick={() => setFilter(val)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  e.preventDefault()
-                  const nextIdx =
-                    e.key === 'ArrowRight'
-                      ? (idx + 1) % arr.length
-                      : (idx - 1 + arr.length) % arr.length
-                  setFilter(arr[nextIdx])
-                  const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                  tabs?.[nextIdx]?.focus()
-                }
-              }}
-              className={cn(
-                'relative min-h-9 shrink-0 pb-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-t-sm',
-                isActive
-                  ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Standings Table */}
-      {rankedEntries.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 py-8">
-          <p className="text-[14px] text-foreground">No local entries recorded yet.</p>
-          <p className="max-w-md text-[13px] text-muted-foreground">
-            {filter === 'all'
-              ? 'Solve your first intercept to log your handle, score, and accuracy in this browser.'
-              : `No recorded operator has peaked in the ${DIFFICULTY_META[filter].label} tier yet.`}
+      {/* Overall Summary */}
+      {state.completedIds.length === 0 && state.attempts.total === 0 ? (
+        <section className="flex flex-col items-start gap-4 border-y border-border py-8">
+          <p className="text-[16px] text-foreground">No progress recorded yet.</p>
+          <p className="max-w-[60ch] text-[14px] leading-[1.6] text-muted-foreground">
+            Solve your first challenge to start tracking solved counts, accuracy, and achievements in this browser.
           </p>
-          <Button asChild size="sm" variant="outline">
-            <Link to="/challenges">Go to Challenges</Link>
+          <Button asChild size="default">
+            <Link to="/challenges">
+              Solve your first cipher
+              <ArrowRightIcon data-icon="inline-end" />
+            </Link>
           </Button>
-        </div>
+        </section>
       ) : (
-        <div className="overflow-x-auto border-b border-border">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="w-16 text-[12px] font-medium text-muted-foreground">Rank</TableHead>
-                <TableHead className="text-[12px] font-medium text-muted-foreground">Operator</TableHead>
-                <TableHead className="text-[12px] font-medium text-muted-foreground">Highest tier</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Solved</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Score</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Accuracy</TableHead>
-                <TableHead className="text-[12px] font-medium text-muted-foreground">Achievements</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Last active</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rankedEntries.map((entry, idx) => {
-                const rank = idx + 1
-                const meta = DIFFICULTY_META[entry.highestDifficulty]
-                return (
-                  <TableRow key={entry.id} className="border-border">
-                    <TableCell className="font-mono text-[13px] tabular-nums text-muted-foreground">
-                      <span className={cn(rank === 1 && 'font-medium text-foreground')}>
-                        {rank}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-[13px] font-medium text-foreground">
-                      {entry.name}
-                    </TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-2">
-                        <span className={cn('size-1.5 rounded-full', meta.barClass)} />
-                        <span>{meta.label}</span>
-                        <span className="font-mono text-[11px] tabular-nums">L{entry.highestLevel}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-[13px] tabular-nums text-foreground">
-                      {entry.solvedCount}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-[13px] font-medium tabular-nums text-foreground">
-                      {entry.score.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-[13px] tabular-nums text-muted-foreground">
-                      {entry.accuracy}%
-                    </TableCell>
-                    <TableCell className="max-w-56 truncate text-[12px] text-muted-foreground">
-                      {entry.achievements.length > 0 ? entry.achievements.join(', ') : '—'}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right font-mono text-[12px] text-muted-foreground">
-                      {(() => {
-                        const d = new Date(entry.lastActive)
-                        return Number.isNaN(d.getTime()) ? entry.lastActive : d.toLocaleDateString()
-                      })()}
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <section className="grid grid-cols-1 gap-6 border-y border-border py-6 sm:grid-cols-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-[14px] text-muted-foreground">Solved</span>
+            <span className="text-[28px] font-semibold tabular-nums text-foreground">
+              {state.completedIds.length}{' '}
+              <span className="text-[16px] font-normal text-muted-foreground">
+                of {CHALLENGES.length}
+              </span>
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[14px] text-muted-foreground">Points</span>
+            <span className="text-[28px] font-semibold tabular-nums text-foreground">
+              {totalScore.toLocaleString()}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[14px] text-muted-foreground">Accuracy</span>
+            <span className="text-[28px] font-semibold tabular-nums text-foreground">
+              {successRate === null ? '—' : `${successRate}%`}
+              {state.attempts.total > 0 && (
+                <span className="ml-2 text-[14px] font-normal text-muted-foreground">
+                  ({state.attempts.correct} of {state.attempts.total} attempts)
+                </span>
+              )}
+            </span>
+          </div>
+        </section>
       )}
 
-      {/* Compact Achievements List */}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-[15px] font-medium text-foreground">Achievements</h2>
-          <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-            {earnedAchievements.length}/{ALL_ACHIEVEMENTS.length} unlocked
+      {/* Solved counts per tier */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-[20px] font-semibold text-foreground">Solved by tier</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {DIFFICULTIES.map((diff) => {
+            const meta = DIFFICULTY_META[diff]
+            const list = getChallengesByDifficulty(diff)
+            const solved = list.filter((c) => completedSet.has(c.id)).length
+            const pct = Math.round((solved / list.length) * 100)
+            return (
+              <Link
+                key={diff}
+                to="/challenges"
+                onClick={() => setActiveDifficulty(diff)}
+                className="flex flex-col gap-2.5 rounded-[6px] border border-border bg-surface p-4 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+                    <span className={cn('size-2 rounded-full', meta.barClass)} aria-hidden="true" />
+                    {meta.label}
+                  </span>
+                  <span className="text-[14px] text-muted-foreground tabular-nums">{pct}%</span>
+                </div>
+                <span className="text-[20px] font-semibold tabular-nums text-foreground">
+                  {solved} of {list.length}
+                </span>
+                <div className="h-[3px] w-full overflow-hidden rounded-full bg-canvas">
+                  <div
+                    className={cn('h-full transition-all duration-300', meta.barClass)}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Achievements — clear shape & text distinction between Locked and Unlocked */}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[20px] font-semibold text-foreground">Achievements</h2>
+          <span className="text-[14px] text-muted-foreground tabular-nums">
+            {unlockedCount} of {achievements.length} unlocked
           </span>
         </div>
-        <div className="grid divide-y divide-border border-y border-border md:grid-cols-3 md:gap-x-8 md:divide-y-0">
-          {ALL_ACHIEVEMENTS.map((ach) => {
-            const unlocked = earnedSet.has(ach.name)
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {achievements.map((ach) => {
+            const pct = ach.target > 0 ? Math.round((ach.current / ach.target) * 100) : 0
             return (
               <div
                 key={ach.name}
-                className="flex items-start justify-between gap-3 py-3.5 md:border-b md:border-border/70"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span
-                    className={cn(
-                      'text-[13px] font-medium',
-                      unlocked ? 'text-foreground' : 'text-muted-foreground',
-                    )}
-                  >
-                    {ach.name}
-                  </span>
-                  <span className="text-[12px] text-muted-foreground/85">{ach.requirement}</span>
-                </div>
-                {unlocked && (
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-signal-green" />
+                className={cn(
+                  'flex flex-col justify-between gap-3 rounded-[6px] p-4',
+                  ach.unlocked
+                    ? 'border border-border border-l-[3px] border-l-solved bg-surface'
+                    : 'border border-dashed border-input/70 bg-canvas',
                 )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span
+                      className={cn(
+                        'text-[16px] font-semibold',
+                        ach.unlocked ? 'text-foreground' : 'text-muted-foreground',
+                      )}
+                    >
+                      {ach.name}
+                    </span>
+                    <span className="text-[14px] text-muted-foreground">{ach.requirement}</span>
+                  </div>
+                  {ach.unlocked ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[4px] bg-solved/15 px-2 py-0.5 text-[14px] font-medium text-solved">
+                      <CheckIcon className="size-3.5" aria-hidden="true" />
+                      Unlocked
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[14px] text-muted-foreground">
+                      <LockIcon className="size-3.5" aria-hidden="true" />
+                      Locked
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[14px] text-muted-foreground tabular-nums">
+                    {ach.progressLabel}
+                  </span>
+                  <div className="h-[3px] w-full overflow-hidden rounded-full bg-raised">
+                    <div
+                      className={cn('h-full transition-all duration-300', ach.unlocked ? 'bg-solved' : 'bg-input')}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
               </div>
             )
           })}
         </div>
       </section>
+
+      {/* Local browser records (only shown when entries exist, e.g., legacy migrated records) */}
+      {sortedRecords.length > 0 && (
+        <section className="flex flex-col gap-3 border-t border-border pt-6">
+          <h2 className="text-[20px] font-semibold text-foreground">Local records</h2>
+          <div className="overflow-x-auto border-b border-border">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border hover:bg-transparent">
+                  <TableHead className="text-[14px] font-medium text-muted-foreground">Name</TableHead>
+                  <TableHead className="text-[14px] font-medium text-muted-foreground">Highest tier</TableHead>
+                  <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Solved</TableHead>
+                  <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Points</TableHead>
+                  <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Accuracy</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedRecords.map((entry) => (
+                  <TableRow key={entry.id} className="border-border">
+                    <TableCell className="text-[14px] font-medium text-foreground">{entry.name}</TableCell>
+                    <TableCell className="text-[14px] text-muted-foreground">
+                      {DIFFICULTY_META[entry.highestDifficulty].label} L{entry.highestLevel}
+                    </TableCell>
+                    <TableCell className="text-right text-[14px] tabular-nums text-foreground">
+                      {entry.solvedCount}
+                    </TableCell>
+                    <TableCell className="text-right text-[14px] font-medium tabular-nums text-foreground">
+                      {entry.score.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="text-right text-[14px] tabular-nums text-muted-foreground">
+                      {entry.accuracy}%
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

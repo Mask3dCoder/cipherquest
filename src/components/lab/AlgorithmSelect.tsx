@@ -24,7 +24,7 @@ const GROUPED_ALGORITHMS = {
 export function AlgorithmSelect({ id, value, onValueChange }: AlgorithmSelectProps) {
   return (
     <Select value={value} onValueChange={(v) => onValueChange(v as AlgorithmId)}>
-      <SelectTrigger id={id} className="h-8 w-[210px] bg-background text-[13px] font-medium">
+      <SelectTrigger id={id} className="h-10 w-[230px] bg-surface text-[14px] font-medium">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
