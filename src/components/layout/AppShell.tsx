@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   BookOpenIcon,
@@ -90,6 +90,7 @@ export function AppShell() {
   const [hasOpenedCommand, setHasOpenedCommand] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [draftName, setDraftName] = useState(state.operatorName)
+  const prevPathRef = useRef(location.pathname)
 
   const isNavItemActive = (path: string) => {
     if (path === '/') return location.pathname === '/'
@@ -101,6 +102,39 @@ export function AppShell() {
 
   const currentNav =
     ALL_ITEMS.find((item) => isNavItemActive(item.path)) ?? ALL_ITEMS[0]
+
+  useEffect(() => {
+    document.title =
+      location.pathname === '/' ? 'CipherQuest' : `${currentNav.title} — CipherQuest`
+  }, [location.pathname, currentNav.title])
+
+  useEffect(() => {
+    if (prevPathRef.current === location.pathname) return
+    prevPathRef.current = location.pathname
+    const main = document.getElementById('main-content')
+    if (!main) return
+
+    const focusHeading = () => {
+      const heading = main.querySelector<HTMLElement>('h1')
+      if (heading) {
+        heading.focus({ preventScroll: false })
+        return true
+      }
+      return false
+    }
+
+    if (focusHeading()) return
+
+    const observer = new MutationObserver(() => {
+      if (focusHeading()) observer.disconnect()
+    })
+    observer.observe(main, { childList: true, subtree: true })
+    const timer = window.setTimeout(() => observer.disconnect(), 2000)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+    }
+  }, [location.pathname])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -129,7 +163,7 @@ export function AppShell() {
     const clean = draftName.trim()
     setOperatorName(clean)
     setProfileOpen(false)
-    toast.success(clean ? `Handle updated to "${clean}"` : 'Handle cleared')
+    toast.success(clean ? `Name saved as "${clean}"` : 'Name cleared')
   }
 
   return (
@@ -213,9 +247,9 @@ export function AppShell() {
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-canvas">
-        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-canvas/95 px-4 backdrop-blur-sm sm:px-6">
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-canvas/95 px-2 backdrop-blur-sm sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger className="size-8 shrink-0 text-muted-foreground hover:text-foreground" />
+            <SidebarTrigger className="size-11 shrink-0 text-muted-foreground hover:text-foreground sm:size-9" />
             <Separator orientation="vertical" className="h-4" />
             <span className="truncate text-[14px] font-medium text-foreground">
               {currentNav.title}
@@ -227,7 +261,7 @@ export function AppShell() {
             size="sm"
             onClick={openCommand}
             aria-label="Open quick jump command palette"
-            className="h-8 gap-2 px-3 text-[14px] font-normal text-muted-foreground hover:text-foreground"
+            className="min-h-11 min-w-11 gap-2 px-3 text-[14px] font-normal text-muted-foreground hover:text-foreground sm:min-h-9 sm:min-w-0"
           >
             <SearchIcon data-icon="inline-start" />
             <span className="hidden sm:inline">Quick jump</span>
@@ -245,17 +279,17 @@ export function AppShell() {
           <Outlet />
         </main>
 
-        <footer className="mt-auto border-t border-border px-4 py-4 sm:px-6 lg:px-8">
-          <div className="mx-auto flex w-full max-w-[1240px] flex-col items-start justify-between gap-2 text-[14px] text-muted-foreground sm:flex-row sm:items-center">
+        <footer className="mt-auto border-t border-border px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1240px] flex-col items-start justify-between gap-1 text-[14px] text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
             <span>CipherQuest · Client-side cryptography, stored locally</span>
             <div className="flex items-center gap-6">
-              <NavLink to="/learn" className="transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[4px]">
+              <NavLink to="/learn" className="inline-flex min-h-11 items-center rounded-[4px] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0">
                 Guide
               </NavLink>
-              <NavLink to="/explorer" className="transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[4px]">
+              <NavLink to="/explorer" className="inline-flex min-h-11 items-center rounded-[4px] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0">
                 Ciphers
               </NavLink>
-              <NavLink to="/settings" className="transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[4px]">
+              <NavLink to="/settings" className="inline-flex min-h-11 items-center rounded-[4px] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0">
                 Privacy
               </NavLink>
             </div>

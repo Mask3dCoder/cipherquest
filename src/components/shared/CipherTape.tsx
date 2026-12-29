@@ -42,7 +42,7 @@ export function CipherTape({
         shakeKey > 0 && 'animate-cq-shake',
         className,
       )}
-      aria-label={label ?? (showPlain ? 'Decoded plaintext' : 'Intercepted ciphertext')}
+      aria-label={label ?? (showPlain ? 'Decoded plaintext' : 'Challenge ciphertext')}
     >
       <div className="flex flex-col gap-2 px-4 py-3.5 sm:px-6 sm:py-4">
         <p

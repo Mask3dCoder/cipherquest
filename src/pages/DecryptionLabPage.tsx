@@ -331,7 +331,7 @@ export function DecryptionLabPage() {
             {meta.group === 'modern' && (
               <p className="inline-flex items-start gap-2 text-[14px] text-solved">
                 <ShieldCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>Fail-closed AEAD check: wrong keys or altered bytes return no plaintext.</span>
+                <span>Fail-closed AEAD (authenticated encryption) check: wrong keys or altered bytes return no plaintext.</span>
               </p>
             )}
           </section>
@@ -526,13 +526,13 @@ export function DecryptionLabPage() {
             <div className="flex items-center gap-3">
               <h2 className="text-[20px] font-semibold text-foreground">Plaintext</h2>
               {verified && !isOutputStale && (
-                <span className="inline-flex items-center gap-1 text-[14px] font-medium text-solved">
+                <span role="status" aria-live="polite" className="inline-flex items-center gap-1 text-[14px] font-medium text-solved">
                   <CheckIcon className="size-4" aria-hidden="true" />
                   {meta.group === 'modern' ? 'Verified' : 'Decoded'}
                 </span>
               )}
               {isOutputStale && (
-                <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint">
+                <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint">
                   <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
                   Out of date — run again
                 </span>

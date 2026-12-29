@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ScrollableTabStrip } from '@/components/shared/ScrollableTabStrip'
 import { useApp } from '@/context/AppContext'
 import type { Difficulty } from '@/data/challenges'
 import {
@@ -113,19 +114,19 @@ export function LearningCentrePage() {
         onValueChange={(v) => setActiveLesson(v as LessonId)}
         className="flex flex-col gap-8"
       >
-        <div className="overflow-x-auto border-b border-border">
+        <ScrollableTabStrip className="border-b border-border">
           <TabsList className="h-auto w-max justify-start gap-6 rounded-none bg-transparent p-0">
             {LESSONS.map((lesson) => (
               <TabsTrigger
                 key={lesson.id}
                 value={lesson.id}
-                className="relative rounded-none border-0 bg-transparent px-0 pt-0 pb-3 text-[14px] font-normal text-muted-foreground shadow-none data-active:bg-transparent data-active:font-medium data-active:text-foreground data-active:shadow-none after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground after:opacity-0 data-active:after:opacity-100"
+                className="relative min-h-11 rounded-none border-0 bg-transparent px-0 pt-0 pb-3 text-[14px] font-normal text-muted-foreground shadow-none data-active:bg-transparent data-active:font-medium data-active:text-foreground data-active:shadow-none after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground after:opacity-0 data-active:after:opacity-100 sm:min-h-10"
               >
                 {lesson.label}
               </TabsTrigger>
             ))}
           </TabsList>
-        </div>
+        </ScrollableTabStrip>
 
         {/* Fundamentals */}
         <TabsContent value="fundamentals" className="mt-0">

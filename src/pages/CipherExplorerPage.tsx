@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ScrollableTabStrip } from '@/components/shared/ScrollableTabStrip'
 import { useApp } from '@/context/AppContext'
 import {
   CIPHER_PROFILES,
@@ -141,45 +142,47 @@ export function CipherExplorerPage() {
 
       {/* Frameless Filter & Search Bar */}
       <div className="flex flex-col justify-between gap-3 border-b border-border lg:flex-row lg:items-center">
-        <div
-          role="tablist"
-          aria-label="Cipher categories"
-          className="flex items-center gap-6 overflow-x-auto"
-        >
-          {CATEGORIES.map((cat, idx) => {
-            const isActive = category === cat
-            return (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                tabIndex={isActive ? 0 : -1}
-                onClick={() => setCategory(cat)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                    e.preventDefault()
-                    const nextIdx =
-                      e.key === 'ArrowRight'
-                        ? (idx + 1) % CATEGORIES.length
-                        : (idx - 1 + CATEGORIES.length) % CATEGORIES.length
-                    setCategory(CATEGORIES[nextIdx])
-                    const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                    tabs?.[nextIdx]?.focus()
-                  }
-                }}
-                className={cn(
-                  'relative min-h-10 shrink-0 rounded-t-[6px] pb-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  isActive
-                    ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {cat}
-              </button>
-            )
-          })}
-        </div>
+        <ScrollableTabStrip className="flex-1">
+          <div
+            role="tablist"
+            aria-label="Cipher categories"
+            className="flex items-center gap-6"
+          >
+            {CATEGORIES.map((cat, idx) => {
+              const isActive = category === cat
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => setCategory(cat)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault()
+                      const nextIdx =
+                        e.key === 'ArrowRight'
+                          ? (idx + 1) % CATEGORIES.length
+                          : (idx - 1 + CATEGORIES.length) % CATEGORIES.length
+                      setCategory(CATEGORIES[nextIdx])
+                      const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                      tabs?.[nextIdx]?.focus()
+                    }
+                  }}
+                  className={cn(
+                    'relative min-h-11 shrink-0 rounded-t-[6px] pb-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10',
+                    isActive
+                      ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {cat}
+                </button>
+              )
+            })}
+          </div>
+        </ScrollableTabStrip>
 
         <div className="relative mb-3 w-full lg:w-64">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

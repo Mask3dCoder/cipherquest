@@ -16,7 +16,10 @@ export function PageHeader({ title, description, actions, className }: PageHeade
       )}
     >
       <div className="flex min-w-0 flex-col gap-2">
-        <h1 className="text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground">
+        <h1
+          tabIndex={-1}
+          className="w-fit rounded-[4px] text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {title}
         </h1>
         {description && (

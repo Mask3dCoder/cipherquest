@@ -28,6 +28,7 @@ import { CaesarShiftStrip } from '@/components/challenges/CaesarShiftStrip'
 import { LetterAnswerInput } from '@/components/challenges/LetterAnswerInput'
 import { CipherTape } from '@/components/shared/CipherTape'
 import { CopyButton } from '@/components/shared/CopyButton'
+import { ScrollableTabStrip } from '@/components/shared/ScrollableTabStrip'
 import { useApp } from '@/context/AppContext'
 import {
   DIFFICULTIES,
@@ -44,6 +45,7 @@ import {
 import { buildWrongAnswerFeedback } from '@/lib/challengeFeedback'
 import { getChallengeHintSteps, getSolvedExplanation } from '@/lib/challengeHints'
 import { getUtf8ByteLength } from '@/lib/crypto'
+import { prefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 interface FeedbackState {
@@ -102,6 +104,7 @@ export function ChallengesPage() {
   const [revealState, setRevealState] = useState<'cipher' | 'flipping' | 'revealed'>('cipher')
   const [shakeKey, setShakeKey] = useState(0)
   const [nextEnabledAt, setNextEnabledAt] = useState(0)
+  const [hintAnnouncement, setHintAnnouncement] = useState('')
 
   const nextActionRef = useRef<HTMLButtonElement | null>(null)
   const submitRef = useRef<HTMLButtonElement | null>(null)
@@ -115,6 +118,7 @@ export function ChallengesPage() {
     setShakeKey(0)
     setRevealState(completedSet.has(challenge.id) ? 'revealed' : 'cipher')
     setNextEnabledAt(0)
+    setHintAnnouncement('')
 
     if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current)
     if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
@@ -158,7 +162,7 @@ export function ChallengesPage() {
           ? 'Fill in every letter box before submitting.'
           : 'Enter your decoded answer before submitting.',
       })
-      setShakeKey((k) => k + 1)
+      setShakeKey((k) => (prefersReducedMotion(state.settings.reducedMotion) ? k : k + 1))
       document.getElementById('challenge-answer')?.focus()
       return
     }
@@ -167,8 +171,9 @@ export function ChallengesPage() {
     const matched = cleanedUser.toUpperCase() === expected.toUpperCase()
 
     if (matched) {
+      const reduced = prefersReducedMotion(state.settings.reducedMotion)
       const { pointsAwarded, alreadySolved } = recordChallengeAttempt(challenge.id, true)
-      setRevealState('flipping')
+      setRevealState(reduced ? 'revealed' : 'flipping')
       setFeedback({
         type: 'success',
         title: alreadySolved ? 'Correct' : `Solved · +${pointsAwarded} pts`,
@@ -178,14 +183,20 @@ export function ChallengesPage() {
       setNextEnabledAt(Date.now() + 500)
 
       if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current)
-      flipTimerRef.current = window.setTimeout(() => {
-        setRevealState('revealed')
-      }, 860)
+      if (!reduced) {
+        flipTimerRef.current = window.setTimeout(() => {
+          setRevealState('revealed')
+        }, 860)
+      }
 
       if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
-      focusTimerRef.current = window.setTimeout(() => {
-        nextActionRef.current?.focus()
-      }, 450)
+      if (reduced) {
+        window.requestAnimationFrame(() => nextActionRef.current?.focus())
+      } else {
+        focusTimerRef.current = window.setTimeout(() => {
+          nextActionRef.current?.focus()
+        }, 450)
+      }
     } else {
       recordChallengeAttempt(challenge.id, false)
       setFeedback({
@@ -193,7 +204,9 @@ export function ChallengesPage() {
         title: 'Not quite',
         detail: buildWrongAnswerFeedback(challenge, cleanedUser),
       })
-      setShakeKey((k) => k + 1)
+      if (!prefersReducedMotion(state.settings.reducedMotion)) {
+        setShakeKey((k) => k + 1)
+      }
       document.getElementById('challenge-answer')?.focus()
     }
   }
@@ -236,7 +249,10 @@ export function ChallengesPage() {
       {/* Compact Header & Progress */}
       <div className="flex flex-col gap-1.5 sm:gap-2">
         <div className="flex items-baseline justify-between gap-4">
-          <h1 className="text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground sm:text-[24px]">
+          <h1
+            tabIndex={-1}
+            className="w-fit rounded-[4px] text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[24px]"
+          >
             Challenges
           </h1>
           <span className="text-[14px] text-muted-foreground tabular-nums">
@@ -252,79 +268,83 @@ export function ChallengesPage() {
       </div>
 
       {/* Underline Difficulty Tabs */}
-      <div
-        role="tablist"
-        aria-label="Challenge difficulty tiers"
-        className="flex items-center gap-5 overflow-x-auto border-b border-border"
-      >
-        {DIFFICULTIES.map((diff, idx) => {
-          const dMeta = DIFFICULTY_META[diff]
-          const list = getChallengesByDifficulty(diff)
-          const solved = list.filter((c) => completedSet.has(c.id)).length
-          const isActive = diff === activeDifficulty
-          return (
-            <button
-              key={diff}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              tabIndex={isActive ? 0 : -1}
-              onClick={() => setActiveDifficulty(diff)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  e.preventDefault()
-                  const nextIdx =
-                    e.key === 'ArrowRight'
-                      ? (idx + 1) % DIFFICULTIES.length
-                      : (idx - 1 + DIFFICULTIES.length) % DIFFICULTIES.length
-                  setActiveDifficulty(DIFFICULTIES[nextIdx])
-                  const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                  tabs?.[nextIdx]?.focus()
-                }
-              }}
-              className={cn(
-                'relative flex min-h-8 shrink-0 items-center gap-2 rounded-t-[6px] pb-1.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:pb-2',
-                isActive
-                  ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span className={cn('size-2 rounded-full', dMeta.barClass, !isActive && 'opacity-65')} aria-hidden="true" />
-              <span>{dMeta.label}</span>
-              <span className="text-[14px] text-muted-foreground tabular-nums">
-                {solved}/{list.length}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+      <ScrollableTabStrip className="border-b border-border">
+        <div
+          role="tablist"
+          aria-label="Challenge difficulty tiers"
+          className="flex items-center gap-5"
+        >
+          {DIFFICULTIES.map((diff, idx) => {
+            const dMeta = DIFFICULTY_META[diff]
+            const list = getChallengesByDifficulty(diff)
+            const solved = list.filter((c) => completedSet.has(c.id)).length
+            const isActive = diff === activeDifficulty
+            return (
+              <button
+                key={diff}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => setActiveDifficulty(diff)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault()
+                    const nextIdx =
+                      e.key === 'ArrowRight'
+                        ? (idx + 1) % DIFFICULTIES.length
+                        : (idx - 1 + DIFFICULTIES.length) % DIFFICULTIES.length
+                    setActiveDifficulty(DIFFICULTIES[nextIdx])
+                    const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                    tabs?.[nextIdx]?.focus()
+                  }
+                }}
+                className={cn(
+                  'relative flex min-h-11 shrink-0 items-center gap-2 rounded-t-[6px] pb-1.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:pb-2',
+                  isActive
+                    ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <span className={cn('size-2 rounded-full', dMeta.barClass, !isActive && 'opacity-65')} aria-hidden="true" />
+                <span>{dMeta.label}</span>
+                <span className="text-[14px] text-muted-foreground tabular-nums">
+                  {solved}/{list.length}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </ScrollableTabStrip>
 
       {/* Mobile horizontal level strip */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
-        {tierChallenges.map((item, idx) => {
-          const solved = completedSet.has(item.id)
-          const active = idx === levelIdx
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => goToLevel(idx)}
-              aria-current={active ? 'true' : undefined}
-              className={cn(
-                'flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-2 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:px-2.5',
-                active
-                  ? 'border-foreground bg-raised font-medium text-foreground'
-                  : solved
-                    ? 'border-solved/60 bg-solved/10 text-solved'
-                    : 'border-input bg-surface text-muted-foreground hover:bg-raised hover:text-foreground',
-              )}
-            >
-              {solved && <CheckIcon className="size-3.5 text-solved" aria-hidden="true" />}
-              <span>{item.level}</span>
-            </button>
-          )
-        })}
-      </div>
+      <ScrollableTabStrip className="lg:hidden" innerClassName="pb-0.5">
+        <div className="flex gap-1.5">
+          {tierChallenges.map((item, idx) => {
+            const solved = completedSet.has(item.id)
+            const active = idx === levelIdx
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goToLevel(idx)}
+                aria-current={active ? 'true' : undefined}
+                className={cn(
+                  'flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-2 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:px-2.5',
+                  active
+                    ? 'border-foreground bg-raised font-medium text-foreground'
+                    : solved
+                      ? 'border-solved/60 bg-solved/10 text-solved'
+                      : 'border-input bg-surface text-muted-foreground hover:bg-raised hover:text-foreground',
+                )}
+              >
+                {solved && <CheckIcon className="size-3.5 text-solved" aria-hidden="true" />}
+                <span>{item.level}</span>
+              </button>
+            )
+          })}
+        </div>
+      </ScrollableTabStrip>
 
       {/* Compact left rail + Centred puzzle desk */}
       <div className="grid gap-6 lg:grid-cols-[220px_1fr] lg:gap-10">
@@ -398,7 +418,7 @@ export function ChallengesPage() {
                   <span className="text-[14px] text-muted-foreground">
                     {state.settings.showMetadata
                       ? `${challenge.encryptedMessage.length} chars · ${getUtf8ByteLength(challenge.encryptedMessage)} B`
-                      : 'Intercepted message'}
+                      : 'Challenge message'}
                   </span>
                   <div className="flex items-center gap-2">
                     <CopyButton
@@ -462,7 +482,7 @@ export function ChallengesPage() {
                       solved={isCurrentSolved}
                     />
                     {isCurrentSolved && !justSolved && (
-                      <div>
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="outline"
@@ -473,6 +493,22 @@ export function ChallengesPage() {
                           }}
                         >
                           Replay puzzle
+                        </Button>
+                        <CopyButton
+                          value={challenge.encryptedMessage}
+                          label="Copy"
+                          toastMessage="Ciphertext copied"
+                          variant="ghost"
+                          size="sm"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={sendToDecryptLab}
+                        >
+                          <UnlockIcon data-icon="inline-start" />
+                          Open in Lab
                         </Button>
                       </div>
                     )}
@@ -508,8 +544,8 @@ export function ChallengesPage() {
               </div>
             )}
 
-            {/* 6. Submit + compact secondary actions (Copy / Open in Lab on letter puzzles) */}
-            {!showSolvedBanner && (
+            {/* 6. Submit + compact secondary actions (hide Submit while showing solved tape replay state) */}
+            {!showSolvedBanner && (!useLetterCells || showMergedTape) && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Button ref={submitRef} type="submit" size="default">
@@ -615,6 +651,9 @@ export function ChallengesPage() {
 
           {/* 7. Persistent Two-Step Hints */}
           <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+            <span role="status" aria-live="polite" className="sr-only">
+              {hintAnnouncement}
+            </span>
             {hintStage === 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-[14px] text-muted-foreground">
@@ -629,7 +668,10 @@ export function ChallengesPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => revealHintStep(challenge.id, 1)}
+                  onClick={() => {
+                    revealHintStep(challenge.id, 1)
+                    setHintAnnouncement('Method hint revealed.')
+                  }}
                 >
                   {isCurrentSolved || hintCharged
                     ? 'Reveal method hint'
@@ -655,7 +697,10 @@ export function ChallengesPage() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => revealHintStep(challenge.id, 2)}
+                      onClick={() => {
+                        revealHintStep(challenge.id, 2)
+                        setHintAnnouncement('Worked first letter revealed.')
+                      }}
                     >
                       Show worked first letter (included)
                     </Button>

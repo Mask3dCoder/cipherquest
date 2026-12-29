@@ -90,7 +90,10 @@ export function OverviewPage() {
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-10 animate-cq-enter py-2 sm:py-6">
         <section className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
-            <h1 className="text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground">
+            <h1
+              tabIndex={-1}
+              className="w-fit rounded-[4px] text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               Welcome to CipherQuest.
             </h1>
             <p className="max-w-[62ch] text-[16px] leading-[1.6] text-muted-foreground">
@@ -136,7 +139,10 @@ export function OverviewPage() {
       <div className="flex min-w-0 flex-col gap-8 lg:col-span-7">
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <h1 className="text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground">
+            <h1
+              tabIndex={-1}
+              className="w-fit rounded-[4px] text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               Welcome back{state.operatorName ? `, ${state.operatorName}` : ''}.
             </h1>
             <p className="max-w-[60ch] text-[16px] leading-[1.6] text-muted-foreground">

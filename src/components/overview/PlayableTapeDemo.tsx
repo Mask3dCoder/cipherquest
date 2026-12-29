@@ -4,12 +4,17 @@ import { Button } from '@/components/ui/button'
 import { LetterAnswerInput } from '@/components/challenges/LetterAnswerInput'
 import { CipherTape } from '@/components/shared/CipherTape'
 
+import { useApp } from '@/context/AppContext'
+import { prefersReducedMotion } from '@/lib/motion'
+
 const DEMO_CIPHER = 'FRGH'
 const DEMO_PLAIN = 'CODE'
 
 export function PlayableTapeDemo() {
+  const { state } = useApp()
   const [letters, setLetters] = useState<string[]>(['', '', '', ''])
   const [solved, setSolved] = useState(false)
+  const [revealState, setRevealState] = useState<'flipping' | 'revealed'>('revealed')
   const [wrong, setWrong] = useState(false)
   const [shakeKey, setShakeKey] = useState(0)
 
@@ -17,11 +22,15 @@ export function PlayableTapeDemo() {
     const attempt = nextLetters.join('').toUpperCase()
     if (attempt.length < DEMO_PLAIN.length) return
     if (attempt === DEMO_PLAIN) {
+      const reduced = prefersReducedMotion(state.settings.reducedMotion)
+      setRevealState(reduced ? 'revealed' : 'flipping')
       setSolved(true)
       setWrong(false)
     } else {
       setWrong(true)
-      setShakeKey((k) => k + 1)
+      if (!prefersReducedMotion(state.settings.reducedMotion)) {
+        setShakeKey((k) => k + 1)
+      }
     }
   }
 
@@ -47,7 +56,7 @@ export function PlayableTapeDemo() {
           <CipherTape
             ciphertext={DEMO_CIPHER}
             plaintext={DEMO_PLAIN}
-            revealState="flipping"
+            revealState={revealState}
             solved
             label="Solved example plaintext"
           />

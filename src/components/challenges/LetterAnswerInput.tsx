@@ -170,8 +170,9 @@ export function LetterAnswerInput({
     setActivePos(res.nextPos)
   }
 
-  // Slightly narrower cells when the longest word is >= 8 letters so long words stay intact on 360px/390px.
-  const cellWidthClass = maxWordLen >= 8 ? 'w-[29px] sm:w-9' : 'w-9 sm:w-10'
+  // Slightly narrower cells when the longest word is >= 8 letters so even 10-letter words fit at 360px.
+  const cellWidthClass = maxWordLen >= 8 ? 'w-[28px] sm:w-9' : 'w-9 sm:w-10'
+  const wordGapClass = maxWordLen >= 8 ? 'gap-[2px] sm:gap-1' : 'gap-1'
   const cipherFontClass =
     maxWordLen >= 8
       ? 'text-[18px] sm:text-[22px]'
@@ -195,7 +196,7 @@ export function LetterAnswerInput({
       {words.map((token, tokenIdx) => {
         if (token.type === 'space') return null
         return (
-          <div key={tokenIdx} className="inline-flex max-w-full flex-wrap items-end gap-1">
+          <div key={tokenIdx} className={cn('inline-flex max-w-full flex-wrap items-end', wordGapClass)}>
             {token.slots.map((slot) => {
               if (!slot.isEditable) {
                 return (
@@ -309,10 +310,10 @@ export function LetterAnswerInput({
     return (
       <figure
         className={cn('cipher-tape w-full overflow-hidden', className)}
-        aria-label="Intercepted ciphertext with letter answer boxes"
+        aria-label="Challenge ciphertext with letter answer boxes"
       >
         {srInput}
-        <div className="px-3 py-3 sm:px-6 sm:py-4">
+        <div className="px-2.5 py-3 sm:px-6 sm:py-4">
           {grid}
         </div>
       </figure>

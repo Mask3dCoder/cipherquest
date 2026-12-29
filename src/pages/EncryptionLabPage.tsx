@@ -451,6 +451,11 @@ export function EncryptionLabPage() {
             <h2 className="text-[20px] font-semibold text-foreground">
               {meta.group === 'encoding' ? 'Encoded message' : 'Encrypted message'}
             </h2>
+            {output && !isOutputStale && (
+              <span role="status" aria-live="polite" className="sr-only">
+                {meta.group === 'encoding' ? 'Encoded message ready.' : 'Encrypted message ready.'}
+              </span>
+            )}
             {isOutputStale && (
               <span
                 role="status"
