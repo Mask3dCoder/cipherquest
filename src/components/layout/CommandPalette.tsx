@@ -87,7 +87,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 >
                   <ShieldAlertIcon className={meta.accentClass} />
                   <span>{meta.label}</span>
-                  <CommandShortcut className="font-mono">{meta.count}</CommandShortcut>
+                  <CommandShortcut className="tabular-nums">{meta.count}</CommandShortcut>
                 </CommandItem>
               )
             })}

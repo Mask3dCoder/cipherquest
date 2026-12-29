@@ -34,7 +34,7 @@ function PageFallback() {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-[40vh] items-center justify-center text-[13px] text-muted-foreground"
+      className="flex min-h-[40vh] items-center justify-center text-[14px] text-muted-foreground"
     >
       Loading workspace…
     </div>

@@ -85,37 +85,36 @@ export function SettingsPage() {
 
       {/* Operator Identity */}
       <section className="flex flex-col gap-4 border-t border-border pt-6">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-[14px] font-medium text-foreground">Operator handle</h2>
-          <p className="text-[13px] text-muted-foreground">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[20px] font-semibold text-foreground">Operator handle</h2>
+          <p className="text-[14px] text-muted-foreground">
             Recorded on local leaderboard entries. Stored only in this browser.
           </p>
         </div>
-        <form onSubmit={handleSaveName} className="flex max-w-md flex-col gap-2 sm:flex-row">
+        <form onSubmit={handleSaveName} className="flex max-w-md flex-col gap-3 sm:flex-row">
           <Input
             id="settings-operator-name"
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             placeholder="Anonymous"
             maxLength={32}
-            className="h-9 bg-card text-[13px]"
           />
-          <Button type="submit" size="sm" className="h-9 shrink-0 px-4">
+          <Button type="submit" size="default" className="shrink-0">
             Save
           </Button>
         </form>
       </section>
 
       {/* Display Preferences */}
-      <section className="flex flex-col gap-5 border-t border-border pt-6">
-        <h2 className="text-[14px] font-medium text-foreground">Interface</h2>
+      <section className="flex flex-col gap-6 border-t border-border pt-6">
+        <h2 className="text-[20px] font-semibold text-foreground">Interface</h2>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor="pref-reduced-motion" className="text-[13px] font-normal text-foreground">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pref-reduced-motion" className="text-[16px] font-normal text-foreground">
               Reduced motion
             </Label>
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-[14px] text-muted-foreground">
               Disable route transitions and animations.
             </span>
           </div>
@@ -127,11 +126,11 @@ export function SettingsPage() {
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor="pref-group-spacing" className="text-[13px] font-normal text-foreground">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pref-group-spacing" className="text-[16px] font-normal text-foreground">
               Grouped hex & binary output
             </Label>
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-[14px] text-muted-foreground">
               Separate bytes with spaces in the Encryption Lab.
             </span>
           </div>
@@ -143,11 +142,11 @@ export function SettingsPage() {
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor="pref-show-meta" className="text-[13px] font-normal text-foreground">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pref-show-meta" className="text-[16px] font-normal text-foreground">
               Byte & character counts
             </Label>
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-[14px] text-muted-foreground">
               Show length telemetry in lab and challenge panels.
             </span>
           </div>
@@ -161,13 +160,13 @@ export function SettingsPage() {
 
       {/* Local Data */}
       <section className="flex flex-col gap-4 border-t border-border pt-6">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-[14px] font-medium text-foreground">Local data</h2>
-          <p className="text-[13px] text-muted-foreground">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[20px] font-semibold text-foreground">Local data</h2>
+          <p className="text-[14px] text-muted-foreground">
             Export, restore, or erase challenge progress saved in this browser.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
           <Button type="button" variant="outline" size="sm" onClick={handleExport}>
             <DownloadIcon data-icon="inline-start" />
             Export JSON
@@ -191,7 +190,7 @@ export function SettingsPage() {
 
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-error">
                 <Trash2Icon data-icon="inline-start" />
                 Clear leaderboard
               </Button>
@@ -220,7 +219,7 @@ export function SettingsPage() {
 
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+              <Button variant="destructive" size="sm">
                 <RotateCcwIcon data-icon="inline-start" />
                 Reset all progress
               </Button>
@@ -250,12 +249,12 @@ export function SettingsPage() {
       </section>
 
       {/* Privacy & Scope */}
-      <section className="flex flex-col gap-2.5 border-t border-border pt-6 text-[13px] leading-relaxed text-muted-foreground">
-        <h2 className="text-[14px] font-medium text-foreground">Security & privacy</h2>
-        <p>
-          All AES-256-GCM encryption and decryption execute locally via the browser Web Crypto API. Keys are never saved to <code className="font-mono text-[12px] text-foreground">localStorage</code>, sent over a network, or logged to the console.
+      <section className="flex flex-col gap-3 border-t border-border pt-6 text-[14px] leading-[1.6] text-muted-foreground">
+        <h2 className="text-[20px] font-semibold text-foreground">Security & privacy</h2>
+        <p className="max-w-[66ch]">
+          All AES-256-GCM encryption and decryption execute locally via the browser Web Crypto API. Keys are never saved to <code className="font-mono text-[14px] text-foreground">localStorage</code>, sent over a network, or logged to the console.
         </p>
-        <p>
+        <p className="max-w-[66ch]">
           CipherQuest is an educational application — it does not provide accounts, end-to-end encrypted messaging, or synchronized global rankings. Store important encryption keys in a dedicated password manager outside this browser.
         </p>
       </section>

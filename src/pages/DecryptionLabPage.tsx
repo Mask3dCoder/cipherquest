@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
   ArrowLeftIcon,
   CheckIcon,
   EyeIcon,
@@ -28,7 +30,6 @@ import { CopyButton } from '@/components/shared/CopyButton'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { useApp } from '@/context/AppContext'
 import { DIFFICULTY_META } from '@/data/challenges'
-import { matchesChallengeCiphertext, shouldChargeLabHint } from '@/lib/labSession'
 import {
   ALGORITHM_MAP,
   aesGcmDecrypt,
@@ -47,7 +48,7 @@ import {
   type AlgorithmId,
   type CaesarCandidate,
 } from '@/lib/crypto'
-import { cn } from '@/lib/utils'
+import { matchesChallengeCiphertext, shouldChargeLabHint } from '@/lib/labSession'
 
 export function DecryptionLabPage() {
   const navigate = useNavigate()
@@ -236,26 +237,29 @@ export function DecryptionLabPage() {
       />
 
       {activeLabChallenge && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-signal-amber bg-signal-amber/5 px-4 py-3 text-[13px]">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-medium text-foreground">
-              From {DIFFICULTY_META[activeLabChallenge.difficulty].label} Level{' '}
-              {activeLabChallenge.level}: {activeLabChallenge.title}
-            </span>
-            <span className="text-muted-foreground">
-              {isSourceSolved
-                ? 'Challenge already solved — using the lab will not change your score.'
-                : isSourceHintUsed
-                  ? 'Hint penalty (−20% points) applied for this challenge.'
-                  : 'Decrypting, decoding, or brute-forcing this ciphertext counts as a hint (−20% points, charged once).'}
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-l-2 border-hint bg-hint/10 px-4 py-3 text-[14px]">
+          <div className="flex min-w-0 items-start gap-3">
+            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-hint" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="font-medium text-foreground">
+                From {DIFFICULTY_META[activeLabChallenge.difficulty].label} Level{' '}
+                {activeLabChallenge.level}: {activeLabChallenge.title}
+              </span>
+              <span className="text-muted-foreground">
+                {isSourceSolved
+                  ? 'Challenge already solved — using the lab will not change your score.'
+                  : isSourceHintUsed
+                    ? 'Hint penalty (−20% points) applied for this challenge.'
+                    : 'Decrypting, decoding, or brute-forcing this ciphertext counts as a hint (−20% points, charged once).'}
+              </span>
+            </div>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleBackToChallenge}
-            className="h-8 shrink-0"
+            className="shrink-0"
           >
             <ArrowLeftIcon data-icon="inline-start" />
             Back to challenge
@@ -264,9 +268,9 @@ export function DecryptionLabPage() {
       )}
 
       {/* Unified Split-Pane Verification Instrument */}
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="overflow-hidden rounded-[6px] border border-border bg-surface">
         {/* Control Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/70 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <AlgorithmSelect
               id="dec-algorithm"
@@ -281,24 +285,28 @@ export function DecryptionLabPage() {
             />
 
             {meta.group === 'modern' && (
-              <span className="inline-flex items-center gap-1.5 text-[12px] text-signal-green">
-                <ShieldCheckIcon className="size-3.5" />
+              <span className="inline-flex items-center gap-1.5 text-[14px] text-solved">
+                <ShieldCheckIcon className="size-4" aria-hidden="true" />
                 Fail-closed GCM verification
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={handleClear} className="h-8 text-muted-foreground hover:text-foreground">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="ghost" size="sm" onClick={handleClear}>
               <Trash2Icon data-icon="inline-start" />
               Clear
             </Button>
             {willChargeHint && (
-              <span className="text-[12px] text-signal-amber" data-testid="decrypt-hint-warning">
+              <span
+                className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint"
+                data-testid="decrypt-hint-warning"
+              >
+                <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
                 Counts as hint (−20%)
               </span>
             )}
-            <Button onClick={handleDecrypt} disabled={isWorking} size="sm" className="h-8 px-4">
+            <Button onClick={handleDecrypt} disabled={isWorking} aria-busy={isWorking} size="default">
               <UnlockIcon data-icon="inline-start" />
               {isWorking ? 'Verifying...' : meta.group === 'encoding' ? 'Decode' : 'Decrypt'}
             </Button>
@@ -306,10 +314,10 @@ export function DecryptionLabPage() {
         </div>
 
         {/* Contextual Key Bar */}
-        <div className="flex flex-col gap-2 border-b border-border bg-card/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-border bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           {meta.keyType === 'aes-key' && (
-            <div className="flex flex-1 items-center gap-2 min-w-0">
-              <KeyRoundIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <KeyRoundIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <Input
                 id="dec-aes-key"
                 type={showKey ? 'text' : 'password'}
@@ -317,7 +325,7 @@ export function DecryptionLabPage() {
                 onChange={(e) => setAesKey(e.target.value)}
                 placeholder="Paste the 256-bit Base64 key"
                 aria-label="256-bit Base64 key"
-                className="h-8 max-w-md flex-1 bg-background font-mono text-[12px]"
+                className="max-w-md flex-1 bg-canvas font-mono"
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -327,16 +335,15 @@ export function DecryptionLabPage() {
                 size="icon-sm"
                 onClick={() => setShowKey((v) => !v)}
                 aria-label={showKey ? 'Hide key' : 'Show key'}
-                className="text-muted-foreground hover:text-foreground"
               >
-                {showKey ? <EyeOffIcon className="size-3.5" /> : <EyeIcon className="size-3.5" />}
+                {showKey ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
               </Button>
             </div>
           )}
 
           {meta.keyType === 'shift' && (
             <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="dec-caesar-shift" className="text-[12px] text-muted-foreground">
+              <label htmlFor="dec-caesar-shift" className="text-[14px] text-muted-foreground">
                 Shift (1–25)
               </label>
               <Input
@@ -347,14 +354,18 @@ export function DecryptionLabPage() {
                 value={caesarShift}
                 onChange={(e) => setCaesarShift(e.target.value)}
                 placeholder="1–25"
-                className="h-8 w-20 bg-background font-mono text-[12px]"
+                className="h-9 w-24 bg-canvas font-mono"
               />
-              <Button type="button" variant="outline" size="xs" onClick={handleBruteForce} className="h-7">
+              <Button type="button" variant="outline" size="sm" onClick={handleBruteForce}>
                 <ScanSearchIcon data-icon="inline-start" />
                 Brute-force 25 shifts
               </Button>
               {willChargeHint && (
-                <span className="text-[12px] text-signal-amber" data-testid="bruteforce-hint-warning">
+                <span
+                  className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint"
+                  data-testid="bruteforce-hint-warning"
+                >
+                  <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
                   Counts as hint (−20%)
                 </span>
               )}
@@ -362,8 +373,8 @@ export function DecryptionLabPage() {
           )}
 
           {meta.keyType === 'keyword' && (
-            <div className="flex items-center gap-3">
-              <label htmlFor="dec-vig-key" className="text-[12px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="dec-vig-key" className="text-[14px] text-muted-foreground">
                 Keyword
               </label>
               <Input
@@ -371,15 +382,15 @@ export function DecryptionLabPage() {
                 value={vigenereKey}
                 onChange={(e) => setVigenereKey(e.target.value)}
                 placeholder="e.g., KEY"
-                className="h-8 w-52 bg-background font-mono text-[12px]"
+                className="h-9 w-52 bg-canvas font-mono"
                 spellCheck={false}
               />
             </div>
           )}
 
           {meta.keyType === 'columns' && (
-            <div className="flex items-center gap-3">
-              <label htmlFor="dec-cols" className="text-[12px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="dec-cols" className="text-[14px] text-muted-foreground">
                 Columns (2–20)
               </label>
               <Input
@@ -389,14 +400,14 @@ export function DecryptionLabPage() {
                 max={20}
                 value={columns}
                 onChange={(e) => setColumns(e.target.value)}
-                className="h-8 w-20 bg-background font-mono text-[12px]"
+                className="h-9 w-24 bg-canvas font-mono"
               />
             </div>
           )}
 
           {meta.keyType === 'none' && (
-            <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <KeyRoundIcon className="size-3.5" />
+            <div className="flex items-center gap-2 text-[14px] text-muted-foreground">
+              <KeyRoundIcon className="size-4" aria-hidden="true" />
               <span>{meta.keyLabel}</span>
             </div>
           )}
@@ -405,13 +416,13 @@ export function DecryptionLabPage() {
         {/* 50 / 50 Split Transformation Panes */}
         <div className="grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
           {/* Left: Ciphertext */}
-          <div className="flex min-h-[340px] flex-col bg-card">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 text-[12px] text-muted-foreground">
+          <div className="flex min-h-[260px] flex-col bg-surface lg:min-h-[320px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-[14px] text-muted-foreground">
               <label htmlFor="dec-ciphertext" className="font-medium">
                 {meta.group === 'encoding' ? 'Encoded payload' : 'Ciphertext'}
               </label>
               {state.settings.showMetadata && (
-                <span className="font-mono text-[11px] tabular-nums">
+                <span className="tabular-nums">
                   {ciphertext.length} chars · {getUtf8ByteLength(ciphertext)} B
                 </span>
               )}
@@ -425,24 +436,26 @@ export function DecryptionLabPage() {
                   ? 'CQ1.<iv_base64>.<ciphertext_base64>'
                   : 'Paste ciphertext or encoded payload...'
               }
-              className="flex-1 resize-none rounded-none border-0 bg-transparent p-4 font-mono text-[13px] leading-relaxed shadow-none focus-visible:ring-0"
+              aria-invalid={Boolean(error)}
+              className="flex-1 resize-none rounded-none border-0 bg-transparent p-4 font-mono text-[15px] leading-[1.6] shadow-none hover:border-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"
               spellCheck={false}
             />
           </div>
 
           {/* Right: Recovered Plaintext */}
-          <div className="flex min-h-[340px] flex-col bg-surface-recessed">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 text-[12px]">
-              <div className="flex items-center gap-2">
+          <div className="flex min-h-[260px] flex-col bg-canvas lg:min-h-[320px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-[14px]">
+              <div className="flex items-center gap-3">
                 <span className="font-medium text-muted-foreground">Plaintext</span>
                 {verified && !error && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-signal-green">
-                    <CheckIcon className="size-3" />
+                  <span className="inline-flex items-center gap-1.5 font-medium text-solved">
+                    <CheckIcon className="size-4" aria-hidden="true" />
                     {meta.group === 'modern' ? 'Verified' : 'Decoded'}
                   </span>
                 )}
                 {error && (
-                  <span className="text-[11px] font-medium text-destructive">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-error">
+                    <AlertCircleIcon className="size-4" aria-hidden="true" />
                     {algorithm === 'aes-256-gcm' ? 'Authentication failed' : 'Invalid input'}
                   </span>
                 )}
@@ -452,27 +465,27 @@ export function DecryptionLabPage() {
                 label="Copy"
                 toastMessage="Plaintext copied"
                 variant="ghost"
-                size="xs"
+                size="sm"
               />
             </div>
 
             <div className="flex flex-1 flex-col justify-between gap-4 p-4">
               {error ? (
-                <div role="alert" className="border-l-2 border-destructive pl-3 text-[13px] leading-relaxed text-destructive">
+                <div role="alert" className="border-l-2 border-error pl-4 text-[14px] leading-[1.6] text-error">
                   {error}
                 </div>
               ) : output ? (
-                <p className={cn('select-all break-words whitespace-pre-wrap font-mono text-[13px] leading-relaxed text-foreground')}>
+                <p className="select-all break-words whitespace-pre-wrap font-mono text-[15px] leading-[1.6] text-foreground">
                   {output}
                 </p>
               ) : (
-                <p className="font-mono text-[12px] text-muted-foreground/60">
-                  Recovered plaintext appears only on success. Failed checks clear this pane.
+                <p className="text-[14px] leading-[1.6] text-muted-foreground">
+                  Recovered plaintext appears only on success. Failed checks clear this pane, and Copy enables once output is ready.
                 </p>
               )}
 
               {output && state.settings.showMetadata && (
-                <div className="border-t border-border/70 pt-3 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <div className="border-t border-border pt-3 text-[14px] text-muted-foreground tabular-nums">
                   {output.length} chars · {getUtf8ByteLength(output)} B
                 </div>
               )}
@@ -484,34 +497,34 @@ export function DecryptionLabPage() {
       {/* Caesar Exhaustive Table */}
       {bruteResults && (
         <div className="flex flex-col gap-3 pt-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-medium text-foreground">All 25 Caesar shifts</h2>
-            <span className="text-[12px] text-muted-foreground">
-              Click a shift to apply it to the output pane.
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[20px] font-semibold text-foreground">All 25 Caesar shifts</h2>
+            <span className="text-[14px] text-muted-foreground">
+              Choose a shift to apply it to the output pane.
             </span>
           </div>
           <div className="max-h-96 overflow-auto border-y border-border">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-20 text-[12px]">Shift</TableHead>
-                  <TableHead className="text-[12px]">Candidate plaintext</TableHead>
-                  <TableHead className="w-20 text-right text-[12px]" />
+                  <TableHead className="w-24 text-[14px]">Shift</TableHead>
+                  <TableHead className="text-[14px]">Candidate plaintext</TableHead>
+                  <TableHead className="w-24 text-right text-[14px]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {bruteResults.map((row) => (
                   <TableRow key={row.shift}>
-                    <TableCell className="font-mono text-[12px] text-muted-foreground tabular-nums">
+                    <TableCell className="text-[14px] text-muted-foreground tabular-nums">
                       −{row.shift}
                     </TableCell>
-                    <TableCell className="max-w-lg truncate font-mono text-[12px] text-foreground">
+                    <TableCell className="max-w-lg truncate font-mono text-[14px] text-foreground">
                       {row.text}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
-                        size="xs"
+                        size="sm"
                         onClick={() => {
                           setCaesarShift(String(row.shift))
                           setOutput(row.text)
@@ -530,7 +543,7 @@ export function DecryptionLabPage() {
         </div>
       )}
 
-      <p className="text-[12px] text-muted-foreground">
+      <p className="max-w-[66ch] text-[14px] leading-[1.6] text-muted-foreground">
         {meta.group === 'modern'
           ? 'If a single character of the key, IV, or ciphertext is altered, Web Crypto rejects the entire message with zero partial output.'
           : 'Classical ciphers and encodings carry no integrity tag — any key produces output even if incorrect.'}

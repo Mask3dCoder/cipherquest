@@ -83,9 +83,9 @@ export function LeaderboardPage() {
                 }
               }}
               className={cn(
-                'relative min-h-9 shrink-0 pb-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-t-sm',
+                'relative min-h-10 shrink-0 rounded-t-[6px] pb-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isActive
-                  ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-foreground'
+                  ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -97,14 +97,14 @@ export function LeaderboardPage() {
 
       {/* Standings Table */}
       {rankedEntries.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 py-8">
-          <p className="text-[14px] text-foreground">No local entries recorded yet.</p>
-          <p className="max-w-md text-[13px] text-muted-foreground">
+        <div className="flex flex-col items-start gap-4 py-8">
+          <p className="text-[16px] text-foreground">No local entries recorded yet.</p>
+          <p className="max-w-[66ch] text-[14px] leading-[1.6] text-muted-foreground">
             {filter === 'all'
               ? 'Solve your first intercept to log your handle, score, and accuracy in this browser.'
               : `No recorded operator has peaked in the ${DIFFICULTY_META[filter].label} tier yet.`}
           </p>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="default" variant="outline">
             <Link to="/challenges">Go to Challenges</Link>
           </Button>
         </div>
@@ -113,14 +113,14 @@ export function LeaderboardPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="w-16 text-[12px] font-medium text-muted-foreground">Rank</TableHead>
-                <TableHead className="text-[12px] font-medium text-muted-foreground">Operator</TableHead>
-                <TableHead className="text-[12px] font-medium text-muted-foreground">Highest tier</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Solved</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Score</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Accuracy</TableHead>
-                <TableHead className="text-[12px] font-medium text-muted-foreground">Achievements</TableHead>
-                <TableHead className="text-right text-[12px] font-medium text-muted-foreground">Last active</TableHead>
+                <TableHead className="w-16 text-[14px] font-medium text-muted-foreground">Rank</TableHead>
+                <TableHead className="text-[14px] font-medium text-muted-foreground">Operator</TableHead>
+                <TableHead className="text-[14px] font-medium text-muted-foreground">Highest tier</TableHead>
+                <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Solved</TableHead>
+                <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Score</TableHead>
+                <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Accuracy</TableHead>
+                <TableHead className="text-[14px] font-medium text-muted-foreground">Achievements</TableHead>
+                <TableHead className="text-right text-[14px] font-medium text-muted-foreground">Last active</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -129,34 +129,34 @@ export function LeaderboardPage() {
                 const meta = DIFFICULTY_META[entry.highestDifficulty]
                 return (
                   <TableRow key={entry.id} className="border-border">
-                    <TableCell className="font-mono text-[13px] tabular-nums text-muted-foreground">
+                    <TableCell className="text-[14px] tabular-nums text-muted-foreground">
                       <span className={cn(rank === 1 && 'font-medium text-foreground')}>
                         {rank}
                       </span>
                     </TableCell>
-                    <TableCell className="text-[13px] font-medium text-foreground">
+                    <TableCell className="text-[14px] font-medium text-foreground">
                       {entry.name}
                     </TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">
+                    <TableCell className="text-[14px] text-muted-foreground">
                       <span className="inline-flex items-center gap-2">
-                        <span className={cn('size-1.5 rounded-full', meta.barClass)} />
+                        <span className={cn('size-2 rounded-full', meta.barClass)} aria-hidden="true" />
                         <span>{meta.label}</span>
-                        <span className="font-mono text-[11px] tabular-nums">L{entry.highestLevel}</span>
+                        <span className="tabular-nums">L{entry.highestLevel}</span>
                       </span>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-[13px] tabular-nums text-foreground">
+                    <TableCell className="text-right text-[14px] tabular-nums text-foreground">
                       {entry.solvedCount}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-[13px] font-medium tabular-nums text-foreground">
+                    <TableCell className="text-right text-[14px] font-medium tabular-nums text-foreground">
                       {entry.score.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-[13px] tabular-nums text-muted-foreground">
+                    <TableCell className="text-right text-[14px] tabular-nums text-muted-foreground">
                       {entry.accuracy}%
                     </TableCell>
-                    <TableCell className="max-w-56 truncate text-[12px] text-muted-foreground">
+                    <TableCell className="max-w-56 truncate text-[14px] text-muted-foreground">
                       {entry.achievements.length > 0 ? entry.achievements.join(', ') : '—'}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right font-mono text-[12px] text-muted-foreground">
+                    <TableCell className="whitespace-nowrap text-right text-[14px] text-muted-foreground tabular-nums">
                       {(() => {
                         const d = new Date(entry.lastActive)
                         return Number.isNaN(d.getTime()) ? entry.lastActive : d.toLocaleDateString()
@@ -171,11 +171,11 @@ export function LeaderboardPage() {
       )}
 
       {/* Compact Achievements List */}
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[15px] font-medium text-foreground">Achievements</h2>
-          <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-            {earnedAchievements.length}/{ALL_ACHIEVEMENTS.length} unlocked
+          <h2 className="text-[20px] font-semibold text-foreground">Achievements</h2>
+          <span className="text-[14px] text-muted-foreground tabular-nums">
+            {earnedAchievements.length} of {ALL_ACHIEVEMENTS.length} unlocked
           </span>
         </div>
         <div className="grid divide-y divide-border border-y border-border md:grid-cols-3 md:gap-x-8 md:divide-y-0">
@@ -184,21 +184,24 @@ export function LeaderboardPage() {
             return (
               <div
                 key={ach.name}
-                className="flex items-start justify-between gap-3 py-3.5 md:border-b md:border-border/70"
+                className="flex items-start justify-between gap-3 py-4 md:border-b md:border-border"
               >
-                <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col gap-1">
                   <span
                     className={cn(
-                      'text-[13px] font-medium',
+                      'text-[14px] font-medium',
                       unlocked ? 'text-foreground' : 'text-muted-foreground',
                     )}
                   >
                     {ach.name}
                   </span>
-                  <span className="text-[12px] text-muted-foreground/85">{ach.requirement}</span>
+                  <span className="text-[14px] text-muted-foreground">{ach.requirement}</span>
                 </div>
                 {unlocked && (
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-signal-green" />
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-medium text-solved">
+                    <CheckIcon className="size-4" aria-hidden="true" />
+                    Unlocked
+                  </span>
                 )}
               </div>
             )

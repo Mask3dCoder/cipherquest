@@ -15,17 +15,17 @@ export function PageHeader({ title, description, actions, className }: PageHeade
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-[26px] font-medium tracking-[-0.03em] text-foreground sm:text-[30px] leading-tight">
+      <div className="flex min-w-0 flex-col gap-2">
+        <h1 className="text-[32px] font-semibold leading-[1.2] tracking-[-0.02em] text-foreground">
           {title}
         </h1>
         {description && (
-          <p className="max-w-2xl text-[14px] leading-relaxed text-muted-foreground">
+          <p className="max-w-[66ch] text-[16px] leading-[1.6] text-muted-foreground">
             {description}
           </p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-3">{actions}</div>}
     </div>
   )
 }

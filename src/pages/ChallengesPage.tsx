@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertCircleIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
@@ -24,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CipherTape } from '@/components/shared/CipherTape'
 import { CopyButton } from '@/components/shared/CopyButton'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { useApp } from '@/context/AppContext'
@@ -150,11 +152,11 @@ export function ChallengesPage() {
     <div className="flex flex-col gap-6 animate-cq-enter">
       <PageHeader
         title="Challenges"
-        description="50 verified intercepts across four tiers. Select a level, inspect the payload, and submit the decoded plaintext."
+        description="50 verified intercepts across four tiers. Select a level, inspect the paper tape, and submit the decoded plaintext."
         actions={
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-error">
                 <RotateCcwIcon data-icon="inline-start" />
                 Reset {meta.label}
               </Button>
@@ -215,15 +217,15 @@ export function ChallengesPage() {
                 }
               }}
               className={cn(
-                'relative flex min-h-9 shrink-0 items-center gap-2 pb-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-t-sm',
+                'relative flex min-h-10 shrink-0 items-center gap-2 rounded-t-[6px] pb-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isActive
-                  ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-foreground'
+                  ? 'font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <span className={cn('size-1.5 rounded-full', dMeta.barClass, !isActive && 'opacity-55')} />
+              <span className={cn('size-2 rounded-full', dMeta.barClass, !isActive && 'opacity-65')} aria-hidden="true" />
               <span>{dMeta.label}</span>
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-[14px] text-muted-foreground tabular-nums">
                 {solved}/{list.length}
               </span>
             </button>
@@ -232,7 +234,7 @@ export function ChallengesPage() {
       </div>
 
       {/* Mobile horizontal level strip */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+      <div className="flex gap-2 overflow-x-auto pb-2 lg:hidden">
         {tierChallenges.map((item, idx) => {
           const solved = completedSet.has(item.id)
           const active = idx === levelIdx
@@ -241,39 +243,40 @@ export function ChallengesPage() {
               key={item.id}
               type="button"
               onClick={() => goToLevel(idx)}
+              aria-current={active ? 'true' : undefined}
               className={cn(
-                'flex h-9 shrink-0 items-center gap-1 rounded-md border px-2.5 font-mono text-xs tabular-nums transition-colors',
+                'flex h-10 shrink-0 items-center gap-1.5 rounded-[6px] border px-3 text-[14px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active
-                  ? 'border-foreground/40 bg-muted text-foreground font-medium'
+                  ? 'border-foreground bg-raised font-medium text-foreground'
                   : solved
-                    ? 'border-signal-green/30 bg-signal-green/10 text-signal-green'
-                    : 'border-border text-muted-foreground',
+                    ? 'border-solved/60 bg-solved/10 text-solved'
+                    : 'border-input bg-surface text-muted-foreground hover:bg-raised hover:text-foreground',
               )}
             >
-              {solved && <CheckIcon className="size-3 text-signal-green" />}
-              <span>{String(item.level).padStart(2, '0')}</span>
+              {solved && <CheckIcon className="size-4 text-solved" aria-hidden="true" />}
+              <span>{item.level}</span>
             </button>
           )
         })}
       </div>
 
       {/* Asymmetric Investigation Split */}
-      <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-10">
-        {/* Desktop Intercept Queue */}
+      <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-12">
+        {/* Desktop Level Rail */}
         <aside className="hidden border-r border-border pr-6 lg:block" aria-label="Level list">
-          <div className="mb-3 flex items-center justify-between text-[12px] text-muted-foreground">
-            <span>{meta.label} queue</span>
-            <span className="font-mono tabular-nums">
-              {tierSolvedCount}/{tierChallenges.length}
+          <div className="mb-3 flex items-center justify-between text-[14px] text-muted-foreground">
+            <span>{meta.label} levels</span>
+            <span className="tabular-nums">
+              {tierSolvedCount} of {tierChallenges.length}
             </span>
           </div>
-          <div className="mb-4 h-[2px] w-full overflow-hidden bg-muted">
+          <div className="mb-4 h-[3px] w-full overflow-hidden rounded-full bg-raised">
             <div
               className={cn('h-full transition-all duration-300', meta.barClass)}
               style={{ width: `${Math.round((tierSolvedCount / tierChallenges.length) * 100)}%` }}
             />
           </div>
-          <nav className="flex max-h-[540px] flex-col gap-0.5 overflow-y-auto pr-1">
+          <nav className="flex max-h-[540px] flex-col gap-1 overflow-y-auto pr-1">
             {tierChallenges.map((item, idx) => {
               const solved = completedSet.has(item.id)
               const active = idx === levelIdx
@@ -282,81 +285,82 @@ export function ChallengesPage() {
                   key={item.id}
                   type="button"
                   onClick={() => goToLevel(idx)}
+                  aria-current={active ? 'true' : undefined}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                    'flex w-full items-center gap-3 rounded-[6px] px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'bg-muted text-foreground'
-                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                      ? 'bg-raised text-foreground'
+                      : 'text-muted-foreground hover:bg-raised/60 hover:text-foreground',
                   )}
                 >
-                  <span className="w-5 shrink-0 font-mono text-[11px] tabular-nums opacity-70">
-                    {String(item.level).padStart(2, '0')}
+                  <span className="w-6 shrink-0 text-[14px] tabular-nums">
+                    {item.level}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <span className={cn('truncate text-[13px]', active && 'font-medium')}>
+                    <span className={cn('truncate text-[14px]', active && 'font-medium')}>
                       {item.title}
                     </span>
-                    <span className="truncate text-[11px] text-muted-foreground">
+                    <span className="truncate text-[14px] text-muted-foreground">
                       {item.cipherType}
                     </span>
                   </div>
-                  {solved && <CheckIcon className="size-3.5 shrink-0 text-signal-green" />}
+                  {solved && <CheckIcon className="size-4 shrink-0 text-solved" aria-label="Solved" />}
                 </button>
               )
             })}
           </nav>
         </aside>
 
-        {/* Focused Investigation Dossier */}
+        {/* Focused Puzzle Desk */}
         <section className="flex min-w-0 flex-col gap-6">
           {isTierComplete && (
-            <div className="flex items-center gap-2.5 border-l-2 border-signal-green bg-signal-green/5 px-4 py-2.5 text-[13px] text-foreground">
-              <CheckIcon className="size-4 shrink-0 text-signal-green" />
+            <div className="flex items-center gap-3 border-l-2 border-solved bg-solved/10 px-4 py-3 text-[14px] text-foreground">
+              <CheckIcon className="size-4 shrink-0 text-solved" aria-hidden="true" />
               <span>
-                {meta.label} tier complete ({tierChallenges.length}/{tierChallenges.length}). Replay any level or move to the next tier.
+                {meta.label} tier complete ({tierChallenges.length} of {tierChallenges.length}). Replay any level or move to the next tier.
               </span>
             </div>
           )}
 
           {/* Header & Briefing */}
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
-              <span className="font-mono tabular-nums">
-                Level {String(challenge.level).padStart(2, '0')} of {String(tierChallenges.length).padStart(2, '0')}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted-foreground">
+              <span className="tabular-nums">
+                Level {challenge.level} of {tierChallenges.length}
               </span>
-              <span className="text-border">·</span>
-              <span className="text-foreground/90">{challenge.cipherType}</span>
-              <span className="text-border">·</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-foreground">{challenge.cipherType}</span>
+              <span aria-hidden="true">·</span>
               <span>{challenge.category}</span>
-              <span className="text-border">·</span>
-              <span className="font-mono tabular-nums">{meta.pointsPerChallenge} pts</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{meta.pointsPerChallenge} pts</span>
               {isCurrentSolved && (
                 <>
-                  <span className="text-border">·</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-signal-green">
-                    <CheckIcon className="size-3.5" />
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-solved">
+                    <CheckIcon className="size-4" aria-hidden="true" />
                     Solved
                   </span>
                 </>
               )}
             </div>
-            <h2 className="text-2xl font-medium tracking-[-0.025em] text-foreground">
+            <h2 className="text-[20px] font-semibold leading-[1.3] text-foreground sm:text-[24px]">
               {challenge.title}
             </h2>
-            <p className="max-w-[65ch] text-[14px] leading-relaxed text-muted-foreground">
+            <p className="max-w-[66ch] text-[16px] leading-[1.6] text-muted-foreground">
               {challenge.briefing}
             </p>
           </div>
 
-          {/* Recessed Ciphertext Specimen */}
-          <div className="overflow-hidden rounded-lg border border-border bg-surface-recessed">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/70 px-4 py-2.5">
-              <span className="text-[12px] font-medium text-muted-foreground">
+          {/* Paper Tape Ciphertext Specimen */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[14px] font-medium text-muted-foreground">
                 Intercepted ciphertext
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {state.settings.showMetadata && (
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-[14px] text-muted-foreground tabular-nums">
                     {challenge.encryptedMessage.length} chars · {getUtf8ByteLength(challenge.encryptedMessage)} B
                   </span>
                 )}
@@ -365,48 +369,40 @@ export function ChallengesPage() {
                   label="Copy"
                   toastMessage="Ciphertext copied"
                   variant="ghost"
-                  size="xs"
+                  size="sm"
                 />
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="xs"
+                  variant="outline"
+                  size="sm"
                   onClick={sendToDecryptLab}
-                  className="text-muted-foreground hover:text-foreground"
                 >
                   <UnlockIcon data-icon="inline-start" />
                   Open in Lab
                 </Button>
               </div>
             </div>
-            <div className="overflow-x-auto px-5 py-7 sm:px-6 sm:py-8">
-              <p
-                className={cn(
-                  'select-all break-all font-mono text-lg leading-relaxed tracking-wide sm:text-[22px]',
-                  isCurrentSolved ? 'text-signal-green' : 'text-foreground',
-                )}
-              >
-                {challenge.encryptedMessage}
-              </p>
-            </div>
+            <CipherTape ciphertext={challenge.encryptedMessage} solved={isCurrentSolved} />
           </div>
 
           {/* Answer Input Bar */}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
-            <Label htmlFor="challenge-answer" className="text-[13px] font-medium text-foreground">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+            <Label htmlFor="challenge-answer" className="text-[14px] font-medium text-foreground">
               Decoded plaintext
             </Label>
-            <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <Input
                 id="challenge-answer"
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
                 placeholder="Type your decoded answer and press Enter..."
-                className="h-10 flex-1 bg-card font-mono text-[13px]"
+                aria-invalid={feedback?.type === 'error'}
+                data-state={feedback?.type === 'success' ? 'success' : undefined}
+                className="flex-1 font-mono"
                 autoComplete="off"
                 spellCheck={false}
               />
-              <Button type="submit" className="h-10 shrink-0 px-5">
+              <Button type="submit" className="shrink-0">
                 Submit Answer
               </Button>
             </div>
@@ -416,70 +412,92 @@ export function ChallengesPage() {
             <div
               role="status"
               className={cn(
-                'flex flex-col gap-0.5 border-l-2 px-4 py-2.5 text-[13px]',
+                'flex items-start gap-3 border-l-2 px-4 py-3 text-[14px]',
                 feedback.type === 'success'
-                  ? 'border-signal-green bg-signal-green/6 text-foreground'
-                  : 'border-destructive bg-destructive/6 text-foreground',
+                  ? 'border-solved bg-solved/10 text-foreground'
+                  : 'border-error bg-error/10 text-foreground',
               )}
             >
-              <span
-                className={cn(
-                  'font-medium',
-                  feedback.type === 'success' ? 'text-signal-green' : 'text-destructive',
-                )}
-              >
-                {feedback.title}
-              </span>
-              <span className="text-muted-foreground">{feedback.detail}</span>
+              {feedback.type === 'success' ? (
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-solved" aria-hidden="true" />
+              ) : (
+                <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-error" aria-hidden="true" />
+              )}
+              <div className="flex flex-col gap-1">
+                <span
+                  className={cn(
+                    'font-medium',
+                    feedback.type === 'success' ? 'text-solved' : 'text-error',
+                  )}
+                >
+                  {feedback.title}
+                </span>
+                <span className="text-muted-foreground">{feedback.detail}</span>
+              </div>
             </div>
           )}
 
           {/* Quiet Hint Disclosure */}
-          <div className="border-t border-border/70 pt-4">
+          <div className="border-t border-border pt-4">
             <button
               type="button"
               onClick={handleRevealHint}
-              className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none"
+              className="inline-flex items-center gap-2 rounded-[6px] px-1 py-1 text-[14px] text-hint transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {hintVisible ? (
-                <ChevronDownIcon className="size-3.5" />
+                <ChevronDownIcon className="size-4" aria-hidden="true" />
               ) : (
-                <ChevronRightIcon className="size-3.5" />
+                <ChevronRightIcon className="size-4" aria-hidden="true" />
               )}
               <span>
                 {hintVisible ? 'Hide hint' : hintUsed ? 'Show hint' : 'Need a hint? (−20% pts)'}
               </span>
             </button>
             {hintVisible && (
-              <p className="mt-2.5 max-w-[65ch] border-l-2 border-signal-amber/60 pl-3.5 text-[13px] leading-relaxed text-muted-foreground">
+              <p className="mt-3 max-w-[66ch] border-l-2 border-hint pl-4 text-[14px] leading-[1.6] text-foreground">
                 {challenge.hint}
               </p>
             )}
           </div>
 
           {/* Prev / Next Navigation */}
-          <div className="mt-2 flex items-center justify-between border-t border-border pt-4">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={levelIdx === 0}
-              onClick={() => goToLevel(levelIdx - 1)}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeftIcon data-icon="inline-start" />
-              Previous
-            </Button>
-            <Button
-              type="button"
-              variant={isCurrentSolved && levelIdx < tierChallenges.length - 1 ? 'default' : 'ghost'}
-              size="sm"
-              disabled={levelIdx >= tierChallenges.length - 1}
-              onClick={() => goToLevel(levelIdx + 1)}
-            >
-              Next level
-              <ArrowRightIcon data-icon="inline-end" />
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={levelIdx === 0}
+                aria-describedby={levelIdx === 0 ? 'prev-disabled-note' : undefined}
+                onClick={() => goToLevel(levelIdx - 1)}
+              >
+                <ArrowLeftIcon data-icon="inline-start" />
+                Previous
+              </Button>
+              {levelIdx === 0 && (
+                <span id="prev-disabled-note" className="text-[14px] text-muted-foreground">
+                  First level in tier
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              {levelIdx >= tierChallenges.length - 1 && (
+                <span id="next-disabled-note" className="text-[14px] text-muted-foreground">
+                  Final level in tier
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={levelIdx >= tierChallenges.length - 1}
+                aria-describedby={levelIdx >= tierChallenges.length - 1 ? 'next-disabled-note' : undefined}
+                onClick={() => goToLevel(levelIdx + 1)}
+              >
+                Next level
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </div>
           </div>
         </section>
       </div>
