@@ -10,6 +10,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { useApp } from '@/context/AppContext'
 import {
@@ -129,7 +136,7 @@ export function CipherExplorerPage() {
     <div className="flex flex-col gap-6 animate-cq-enter">
       <PageHeader
         title="Cipher Explorer"
-        description="Technical reference covering mechanics, key requirements, and real-world security limits."
+        description="Compare live examples, how each method works, real security limits, and formulas."
       />
 
       {/* Frameless Filter & Search Bar */}
@@ -186,20 +193,49 @@ export function CipherExplorerPage() {
         </div>
       </div>
 
+      {/* Mobile clearly labelled selector (replaces sideways list) */}
+      <div className="flex flex-col gap-2 lg:hidden">
+        <Label htmlFor="explorer-mobile-select" className="text-[14px] font-medium text-foreground">
+          Choose a cipher or encoding
+        </Label>
+        {filtered.length === 0 ? (
+          <p className="text-[14px] text-muted-foreground">No ciphers match &ldquo;{query}&rdquo;.</p>
+        ) : (
+          <Select
+            value={active.id}
+            onValueChange={(id) => {
+              const found = filtered.find((c) => c.id === id)
+              if (found) selectCipher(found)
+            }}
+          >
+            <SelectTrigger id="explorer-mobile-select" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {filtered.map((cipher) => (
+                <SelectItem key={cipher.id} value={cipher.id}>
+                  {cipher.name} — {statusShortLabel(cipher.securityStatus)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+
       {/* Master-Detail Split Reference */}
       <div className="grid min-w-0 gap-8 lg:grid-cols-[260px_1fr] lg:gap-12">
-        {/* Left Navigation List — icon + text label, never color alone */}
-        <aside className="min-w-0 lg:border-r lg:border-border lg:pr-6">
+        {/* Desktop Vertical Navigation List */}
+        <aside className="hidden min-w-0 border-r border-border pr-6 lg:block">
           {filtered.length === 0 ? (
             <p className="py-4 text-[14px] text-muted-foreground">
               No ciphers match &ldquo;{query}&rdquo;.
             </p>
           ) : (
-            <ul className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+            <ul className="flex flex-col gap-1">
               {filtered.map((cipher) => {
                 const isSelected = cipher.id === active.id
                 return (
-                  <li key={cipher.id} className="shrink-0">
+                  <li key={cipher.id}>
                     <button
                       type="button"
                       onClick={() => selectCipher(cipher)}
@@ -214,7 +250,7 @@ export function CipherExplorerPage() {
                       <StatusIcon status={cipher.securityStatus} />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate">{cipher.name}</span>
-                        <span className="hidden text-[14px] font-normal text-muted-foreground lg:block">
+                        <span className="text-[14px] font-normal text-muted-foreground">
                           {statusShortLabel(cipher.securityStatus)}
                         </span>
                       </span>
@@ -226,7 +262,7 @@ export function CipherExplorerPage() {
           )}
         </aside>
 
-        {/* Right Editorial Specification Sheet */}
+        {/* Right Editorial Sheet: Live example → How it works → Limits → Formula */}
         <article className="flex min-w-0 flex-col gap-8">
           <header className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
@@ -247,52 +283,12 @@ export function CipherExplorerPage() {
             </p>
           </header>
 
-          {active.formula && (
-            <div className="overflow-x-auto border-l-2 border-input bg-surface px-4 py-3 font-mono text-[15px] text-foreground">
-              {active.formula}
-            </div>
-          )}
-
-          <div className="grid gap-8 border-t border-border pt-6 md:grid-cols-2">
-            <section className="flex flex-col gap-3">
-              <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">How it works</h3>
-              <ol className="flex max-w-[66ch] flex-col gap-3 text-[16px] leading-[1.6] text-foreground">
-                {active.howItWorks.map((step, idx) => (
-                  <li key={idx} className="flex gap-3">
-                    <span className="text-[14px] leading-6 text-muted-foreground tabular-nums">
-                      {idx + 1}.
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <section className="flex flex-col gap-6">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">Key requirements</h3>
-                <p className="max-w-[66ch] text-[16px] leading-[1.6] text-foreground">
-                  {active.keyRequirements}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2">
-                <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">Security limitations</h3>
-                <ul className="flex max-w-[66ch] flex-col gap-2 text-[14px] leading-[1.6] text-muted-foreground">
-                  {active.limitations.map((lim, idx) => (
-                    <li key={idx} className="flex gap-3">
-                      <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-hint" aria-hidden="true" />
-                      <span>{lim}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          </div>
-
-          {/* Compact Embedded Live Try-It */}
-          <section className="flex flex-col gap-4 border-t border-border pt-6">
+          {/* 1. Live example FIRST */}
+          <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">Try it live</h3>
+              <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">
+                Live example
+              </h3>
               <Button
                 variant="outline"
                 size="sm"
@@ -310,7 +306,7 @@ export function CipherExplorerPage() {
               <div className="flex items-start gap-3 border-l-2 border-solved bg-surface px-4 py-3 text-[14px] leading-[1.6] text-muted-foreground">
                 <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-solved" aria-hidden="true" />
                 <span>
-                  AES-256-GCM uses a 256-bit key and fresh 96-bit CSPRNG nonce via Web Crypto. Open the Encryption Lab to run live authenticated encryption.
+                  AES-256-GCM uses a 256-bit key and a fresh 96-bit random IV (nonce) via Web Crypto. Open the Encryption Lab to run live authenticated encryption (AEAD).
                 </span>
               </div>
             ) : (
@@ -349,6 +345,48 @@ export function CipherExplorerPage() {
               </div>
             )}
           </section>
+
+          {/* 2. How it works & key requirements */}
+          <section className="flex flex-col gap-4 border-t border-border pt-6">
+            <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">How it works</h3>
+            <ol className="flex max-w-[66ch] flex-col gap-3 text-[16px] leading-[1.6] text-foreground">
+              {active.howItWorks.map((step, idx) => (
+                <li key={idx} className="flex gap-3">
+                  <span className="text-[14px] leading-6 text-muted-foreground tabular-nums">
+                    {idx + 1}.
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="max-w-[66ch] text-[14px] leading-[1.6] text-muted-foreground">
+              <strong className="font-medium text-foreground">Key needed:</strong>{' '}
+              {active.keyRequirements}
+            </p>
+          </section>
+
+          {/* 3. Security limitations */}
+          <section className="flex flex-col gap-3 border-t border-border pt-6">
+            <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">Limits</h3>
+            <ul className="flex max-w-[66ch] flex-col gap-2 text-[14px] leading-[1.6] text-muted-foreground">
+              {active.limitations.map((lim, idx) => (
+                <li key={idx} className="flex gap-3">
+                  <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-hint" aria-hidden="true" />
+                  <span>{lim}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* 4. Formula LAST */}
+          {active.formula && (
+            <section className="flex flex-col gap-2 border-t border-border pt-6">
+              <h3 className="text-[20px] font-semibold leading-[1.3] text-foreground">Formula</h3>
+              <div className="overflow-x-auto border-l-2 border-input bg-surface px-4 py-3 font-mono text-[15px] text-foreground">
+                {active.formula}
+              </div>
+            </section>
+          )}
         </article>
       </div>
     </div>

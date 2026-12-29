@@ -1,27 +1,41 @@
 import { useMemo, useState } from 'react'
-import { SearchIcon } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowLeftIcon, ArrowRightIcon, SearchIcon } from 'lucide-react'
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { useApp } from '@/context/AppContext'
+import type { Difficulty } from '@/data/challenges'
 import {
   GLOSSARY_ENTRIES,
   MORSE_REFERENCE_LETTERS,
   MORSE_REFERENCE_NUMBERS,
 } from '@/data/learning'
-import {
-  caesarEncrypt,
-  morseEncode,
-  vigenereEncrypt,
-} from '@/lib/crypto'
+import { caesarEncrypt, morseEncode, vigenereEncrypt } from '@/lib/crypto'
+
+const LESSONS = [
+  { id: 'fundamentals', label: 'Fundamentals' },
+  { id: 'classical', label: 'Classical Ciphers' },
+  { id: 'encodings', label: 'Morse & Encodings' },
+  { id: 'modern', label: 'Modern Crypto' },
+  { id: 'glossary', label: 'Glossary' },
+] as const
+
+type LessonId = (typeof LESSONS)[number]['id']
 
 export function LearningCentrePage() {
+  const navigate = useNavigate()
+  const { setActiveDifficulty, setCurrentLevel } = useApp()
+
+  const [activeLesson, setActiveLesson] = useState<LessonId>('fundamentals')
   const [caesarShift, setCaesarShift] = useState(3)
   const [vigenereKey, setVigenereKey] = useState('KEY')
   const [morseText, setMorseText] = useState('SOS')
@@ -48,35 +62,72 @@ export function LearningCentrePage() {
     )
   }, [glossaryQuery])
 
+  const tryChallenge = (difficulty: Difficulty, levelIndex: number) => {
+    setActiveDifficulty(difficulty)
+    setCurrentLevel(difficulty, levelIndex)
+    navigate('/challenges')
+  }
+
+  const lessonIdx = LESSONS.findIndex((l) => l.id === activeLesson)
+  const prevLesson = lessonIdx > 0 ? LESSONS[lessonIdx - 1] : null
+  const nextLesson = lessonIdx < LESSONS.length - 1 ? LESSONS[lessonIdx + 1] : null
+
+  const goToLesson = (id: LessonId) => {
+    setActiveLesson(id)
+    document.getElementById('main-content')?.scrollIntoView({ behavior: 'auto', block: 'start' })
+  }
+
+  const LessonFooter = () => (
+    <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+      {prevLesson ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => goToLesson(prevLesson.id)}>
+          <ArrowLeftIcon data-icon="inline-start" />
+          Previous: {prevLesson.label}
+        </Button>
+      ) : (
+        <span className="text-[14px] text-muted-foreground">First lesson</span>
+      )}
+      {nextLesson ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => goToLesson(nextLesson.id)}>
+          Next: {nextLesson.label}
+          <ArrowRightIcon data-icon="inline-end" />
+        </Button>
+      ) : (
+        <Button type="button" variant="outline" size="sm" onClick={() => tryChallenge('beginner', 0)}>
+          Try a challenge
+          <ArrowRightIcon data-icon="inline-end" />
+        </Button>
+      )}
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-8 animate-cq-enter">
       <PageHeader
         title="Learning Centre"
-        description="Core concepts, classical ciphers, signal encodings, and modern authenticated encryption."
+        description="Core concepts, classical ciphers, encodings, and modern encryption — each paired with a matching challenge."
       />
 
-      <Tabs defaultValue="fundamentals" className="flex flex-col gap-8">
+      <Tabs
+        value={activeLesson}
+        onValueChange={(v) => setActiveLesson(v as LessonId)}
+        className="flex flex-col gap-8"
+      >
         <div className="overflow-x-auto border-b border-border">
           <TabsList className="h-auto w-max justify-start gap-6 rounded-none bg-transparent p-0">
-            {[
-              ['fundamentals', 'Fundamentals'],
-              ['classical', 'Classical Ciphers'],
-              ['encodings', 'Morse & Encodings'],
-              ['modern', 'Modern Crypto'],
-              ['glossary', 'Glossary'],
-            ].map(([val, label]) => (
+            {LESSONS.map((lesson) => (
               <TabsTrigger
-                key={val}
-                value={val}
+                key={lesson.id}
+                value={lesson.id}
                 className="relative rounded-none border-0 bg-transparent px-0 pt-0 pb-3 text-[14px] font-normal text-muted-foreground shadow-none data-active:bg-transparent data-active:font-medium data-active:text-foreground data-active:shadow-none after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-foreground after:opacity-0 data-active:after:opacity-100"
               >
-                {label}
+                {lesson.label}
               </TabsTrigger>
             ))}
           </TabsList>
         </div>
 
-        {/* Fundamentals — open editorial prose */}
+        {/* Fundamentals */}
         <TabsContent value="fundamentals" className="mt-0">
           <article className="flex max-w-[66ch] flex-col gap-8 text-[16px] leading-[1.65] text-muted-foreground">
             <section className="flex flex-col gap-3">
@@ -84,7 +135,7 @@ export function LearningCentrePage() {
                 Introduction to cryptography
               </h2>
               <p>
-                Cryptography transforms readable data (<span className="text-foreground">plaintext</span>) into a form that unauthorized parties cannot inspect or tamper with. Modern practice follows <span className="text-foreground">Kerckhoffs&apos;s Principle</span>: assume an attacker knows the algorithm completely, so secrecy must depend solely on the key.
+                Cryptography transforms readable data (<span className="text-foreground">plaintext</span>) into a form that unauthorized parties cannot inspect or tamper with. Modern practice follows <span className="text-foreground">Kerckhoffs&apos;s Principle</span>: assume an attacker knows the method completely, so secrecy must depend solely on the key.
               </p>
             </section>
 
@@ -105,7 +156,7 @@ export function LearningCentrePage() {
                 Encoding is not encryption
               </h2>
               <p>
-                Encodings like Base64, Hexadecimal, Binary, and Morse convert bytes into printable or transmittable formats using a public standard and <span className="text-foreground">no secret key</span>. Anyone can reverse them immediately. Never treat Base64 as protection for passwords or secrets.
+                Encodings like Base64, Hexadecimal, Binary, and Morse convert bytes into printable formats using a public standard and <span className="text-foreground">no secret key</span>. Anyone can reverse them immediately. Never treat Base64 as protection for passwords or secrets.
               </p>
             </section>
 
@@ -114,10 +165,17 @@ export function LearningCentrePage() {
                 Keys, nonces, and key space
               </h2>
               <p>
-                A Caesar cipher only has <code className="font-mono text-[15px] text-foreground">25</code> shifts. AES-256 has <code className="font-mono text-[15px] text-foreground">2²⁵⁶</code> possible keys — far beyond brute force. Pairing a secret key with a unique random <span className="text-foreground">nonce (IV)</span> ensures encrypting the same plaintext twice never yields identical ciphertext.
+                A Caesar cipher only has <code className="font-mono text-[15px] text-foreground">25</code> shifts. AES-256 has <code className="font-mono text-[15px] text-foreground">2²⁵⁶</code> possible keys. Pairing a secret key with a unique random <span className="text-foreground">nonce</span> (also called an <span className="text-foreground">IV</span>, or initialization vector — a number used only once) ensures encrypting the same message twice never produces identical output.
               </p>
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => tryChallenge('beginner', 0)}>
+                  Try it: Level 1, First Intercept
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              </div>
             </section>
           </article>
+          <LessonFooter />
         </TabsContent>
 
         {/* Classical Ciphers */}
@@ -131,9 +189,6 @@ export function LearningCentrePage() {
                 <p className="text-[16px] leading-[1.65] text-muted-foreground">
                   A monoalphabetic substitution that shifts each letter forward by a fixed offset modulo 26. Historically attributed to Julius Caesar (shift of 3).
                 </p>
-              </div>
-              <div className="border-l-2 border-input bg-surface px-4 py-3 font-mono text-[15px] text-foreground">
-                E(x) = (x + n) mod 26 &nbsp;&nbsp;|&nbsp;&nbsp; D(x) = (x − n) mod 26
               </div>
               <div className="grid gap-4 rounded-[6px] border border-border bg-surface p-4 sm:grid-cols-3 sm:items-end">
                 <div className="flex flex-col gap-2">
@@ -163,9 +218,13 @@ export function LearningCentrePage() {
                   </div>
                 </div>
               </div>
-              <p className="text-[14px] text-muted-foreground">
-                Only 25 keys exist; vulnerable to instant brute force and frequency analysis.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[14px] text-muted-foreground">Only 25 keys exist; easy to brute-force.</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => tryChallenge('beginner', 0)}>
+                  Try a Caesar challenge
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              </div>
             </section>
 
             <section className="flex flex-col gap-4 border-t border-border pt-8">
@@ -174,11 +233,8 @@ export function LearningCentrePage() {
                   Vigenère Cipher
                 </h2>
                 <p className="text-[16px] leading-[1.65] text-muted-foreground">
-                  A polyalphabetic cipher repeating a keyword across letters. Known as &ldquo;le chiffre indéchiffrable&rdquo; for centuries until Charles Babbage and Friedrich Kasiski broke it in the 19th century.
+                  A polyalphabetic cipher repeating a keyword across letters. Known as &ldquo;le chiffre indéchiffrable&rdquo; until Charles Babbage and Friedrich Kasiski broke it in the 19th century.
                 </p>
-              </div>
-              <div className="border-l-2 border-input bg-surface px-4 py-3 font-mono text-[15px] text-foreground">
-                E(xᵢ) = (xᵢ + kᵢ) mod 26 &nbsp;&nbsp;|&nbsp;&nbsp; HELLOWORLD + KEY → RIJVSUYVJN
               </div>
               <div className="grid gap-4 rounded-[6px] border border-border bg-surface p-4 sm:grid-cols-3 sm:items-end">
                 <div className="flex flex-col gap-2">
@@ -205,8 +261,15 @@ export function LearningCentrePage() {
                   </div>
                 </div>
               </div>
+              <div className="flex justify-end">
+                <Button type="button" variant="outline" size="sm" onClick={() => tryChallenge('intermediate', 0)}>
+                  Try a Vigenère challenge
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              </div>
             </section>
           </article>
+          <LessonFooter />
         </TabsContent>
 
         {/* Morse & Encodings */}
@@ -242,6 +305,17 @@ export function LearningCentrePage() {
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => tryChallenge('beginner', 1)}>
+                Try a Morse challenge
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => tryChallenge('advanced', 7)}>
+                Try a Base64 challenge
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </div>
+
             <div className="flex flex-col gap-3">
               <h3 className="text-[14px] font-medium text-muted-foreground">Letters (A–Z)</h3>
               <div className="grid grid-cols-3 border-t border-l border-border sm:grid-cols-6 md:grid-cols-9">
@@ -272,6 +346,7 @@ export function LearningCentrePage() {
               </div>
             </div>
           </article>
+          <LessonFooter />
         </TabsContent>
 
         {/* Modern Crypto */}
@@ -281,16 +356,16 @@ export function LearningCentrePage() {
               Modern authenticated encryption (AES-256-GCM)
             </h2>
             <p>
-              Real software never invents its own cipher. CipherQuest&apos;s labs delegate modern encryption directly to your browser&apos;s audited <code className="rounded-[4px] bg-surface px-1.5 py-0.5 font-mono text-[15px] text-foreground">window.crypto.subtle</code> implementation.
+              Real software never invents its own cipher. CipherQuest&apos;s labs delegate modern encryption directly to your browser&apos;s built-in <code className="rounded-[4px] bg-surface px-1.5 py-0.5 font-mono text-[15px] text-foreground">window.crypto.subtle</code> implementation. AES-256-GCM is an <span className="text-foreground">AEAD</span> scheme (Authenticated Encryption with Associated Data) — meaning it both hides the message and detects any tampering.
             </p>
             <ol className="flex flex-col gap-4 border-t border-border pt-6 text-[16px]">
               <li className="flex gap-3">
                 <span className="text-[14px] text-muted-foreground tabular-nums">1.</span>
-                <span><strong className="font-medium text-foreground">256-bit key:</strong> Generated via CSPRNG — never silently derived from weak words.</span>
+                <span><strong className="font-medium text-foreground">256-bit key:</strong> Randomly generated secret key — never silently derived from weak words.</span>
               </li>
               <li className="flex gap-3">
                 <span className="text-[14px] text-muted-foreground tabular-nums">2.</span>
-                <span><strong className="font-medium text-foreground">Fresh 96-bit nonce:</strong> Created with <code className="font-mono text-[14px] text-foreground">crypto.getRandomValues</code> on every encryption.</span>
+                <span><strong className="font-medium text-foreground">Fresh 96-bit nonce (IV):</strong> Initialization vector — a unique random value created for every encryption so identical messages encrypt differently.</span>
               </li>
               <li className="flex gap-3">
                 <span className="text-[14px] text-muted-foreground tabular-nums">3.</span>
@@ -301,10 +376,17 @@ export function LearningCentrePage() {
                 <span><strong className="font-medium text-foreground">Local key hygiene:</strong> Keys are never written to <code className="font-mono text-[14px] text-foreground">localStorage</code> or logged.</span>
               </li>
             </ol>
+            <div>
+              <Button type="button" variant="outline" size="sm" onClick={() => navigate('/encrypt')}>
+                Try AES-256-GCM in Encryption Lab
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </div>
           </article>
+          <LessonFooter />
         </TabsContent>
 
-        {/* Searchable Glossary */}
+        {/* Glossary */}
         <TabsContent value="glossary" className="mt-0 flex max-w-2xl flex-col gap-6">
           <div className="relative max-w-sm">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -340,6 +422,7 @@ export function LearningCentrePage() {
               ))}
             </Accordion>
           )}
+          <LessonFooter />
         </TabsContent>
       </Tabs>
     </div>

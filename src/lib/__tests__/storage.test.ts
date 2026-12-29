@@ -4,6 +4,7 @@ import {
   MAX_BACKUP_BYTES,
   STORAGE_KEY,
   STORAGE_KEY_V2,
+  computeAchievementProgress,
   computeScore,
   hasSavedProgress,
   loadPersistedState,
@@ -238,5 +239,22 @@ describe('storage migration & backup reliability', () => {
     if (v3Backup.ok) {
       expect(v3Backup.state.hintStageById).toEqual({ 'beginner-3': 2 })
     }
+  })
+
+  it('computes locked and unlocked achievement progress accurately', () => {
+    const progress = computeAchievementProgress(['beginner-1', 'beginner-2', 'beginner-3'], ['beginner-2'])
+    const firstCrack = progress.find((a) => a.name === 'First Crack')!
+    const polyglot = progress.find((a) => a.name === 'Cipher Polyglot')!
+    const blind = progress.find((a) => a.name === 'Blind Analyst')!
+    const beginner = progress.find((a) => a.name === 'Beginner Cleared')!
+
+    expect(firstCrack.unlocked).toBe(true)
+    expect(firstCrack.progressLabel).toBe('1 of 1 solved')
+    expect(polyglot.unlocked).toBe(false)
+    expect(polyglot.progressLabel).toBe('3 of 4 cipher types')
+    expect(blind.unlocked).toBe(false)
+    expect(blind.progressLabel).toBe('2 of 3 without hints')
+    expect(beginner.unlocked).toBe(false)
+    expect(beginner.progressLabel).toBe('3 of 5 solved')
   })
 })

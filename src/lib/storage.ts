@@ -246,6 +246,90 @@ function sanitizeLeaderboard(raw: unknown): LeaderboardEntry[] {
   return clean
 }
 
+export interface AchievementProgress {
+  name: string
+  requirement: string
+  unlocked: boolean
+  current: number
+  target: number
+  progressLabel: string
+}
+
+export function computeAchievementProgress(
+  completedIds: string[],
+  hintUsedIds: string[],
+): AchievementProgress[] {
+  const completedSet = new Set(completedIds)
+  const hintSet = new Set(hintUsedIds)
+  const noHintSolves = completedIds.filter((id) => !hintSet.has(id)).length
+  const solvedTypes = new Set(
+    completedIds
+      .map((id) => CHALLENGE_BY_ID.get(id)?.cipherType)
+      .filter((t): t is string => Boolean(t)),
+  ).size
+
+  const buildTier = (diff: Difficulty, name: string, requirement: string): AchievementProgress => {
+    const tierIds = CHALLENGES.filter((c) => c.difficulty === diff).map((c) => c.id)
+    const current = tierIds.filter((id) => completedSet.has(id)).length
+    const target = tierIds.length
+    return {
+      name,
+      requirement,
+      unlocked: current === target,
+      current,
+      target,
+      progressLabel: `${current} of ${target} solved`,
+    }
+  }
+
+  return [
+    {
+      name: 'First Crack',
+      requirement: 'Solve any 1 challenge.',
+      unlocked: completedIds.length >= 1,
+      current: Math.min(1, completedIds.length),
+      target: 1,
+      progressLabel: `${Math.min(1, completedIds.length)} of 1 solved`,
+    },
+    buildTier('beginner', 'Beginner Cleared', 'Solve all 5 Beginner challenges.'),
+    buildTier('intermediate', 'Intermediate Cleared', 'Solve all 10 Intermediate challenges.'),
+    buildTier('advanced', 'Advanced Cleared', 'Solve all 15 Advanced challenges.'),
+    buildTier('expert', 'Expert Cleared', 'Solve all 20 Expert challenges.'),
+    {
+      name: 'Blind Analyst',
+      requirement: 'Solve 3 challenges without using a hint.',
+      unlocked: noHintSolves >= 3,
+      current: Math.min(3, noHintSolves),
+      target: 3,
+      progressLabel: `${Math.min(3, noHintSolves)} of 3 without hints`,
+    },
+    {
+      name: 'Cipher Polyglot',
+      requirement: 'Solve 4 distinct cipher types.',
+      unlocked: solvedTypes >= 4,
+      current: Math.min(4, solvedTypes),
+      target: 4,
+      progressLabel: `${Math.min(4, solvedTypes)} of 4 cipher types`,
+    },
+    {
+      name: 'Signal Veteran',
+      requirement: 'Solve 25 total challenges.',
+      unlocked: completedIds.length >= 25,
+      current: Math.min(25, completedIds.length),
+      target: 25,
+      progressLabel: `${Math.min(25, completedIds.length)} of 25 solved`,
+    },
+    {
+      name: 'Master Cryptanalyst',
+      requirement: 'Solve all 50 CipherQuest challenges.',
+      unlocked: completedIds.length === CHALLENGES.length,
+      current: completedIds.length,
+      target: CHALLENGES.length,
+      progressLabel: `${completedIds.length} of ${CHALLENGES.length} solved`,
+    },
+  ]
+}
+
 export function computeAchievements(completedIds: string[], hintUsedIds: string[]): string[] {
   const completedSet = new Set(completedIds)
   const hintSet = new Set(hintUsedIds)

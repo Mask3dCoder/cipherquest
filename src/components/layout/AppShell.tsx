@@ -61,7 +61,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { title: 'Overview', path: '/', icon: LayoutDashboardIcon },
       { title: 'Challenges', path: '/challenges', icon: ShieldAlertIcon },
-      { title: 'Leaderboard', path: '/leaderboard', icon: TrophyIcon },
+      { title: 'Progress', path: '/progress', icon: TrophyIcon },
     ],
   },
   {
@@ -91,10 +91,16 @@ export function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [draftName, setDraftName] = useState(state.operatorName)
 
+  const isNavItemActive = (path: string) => {
+    if (path === '/') return location.pathname === '/'
+    if (path === '/progress') {
+      return location.pathname.startsWith('/progress') || location.pathname.startsWith('/leaderboard')
+    }
+    return location.pathname.startsWith(path)
+  }
+
   const currentNav =
-    ALL_ITEMS.find((item) =>
-      item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path),
-    ) ?? ALL_ITEMS[0]
+    ALL_ITEMS.find((item) => isNavItemActive(item.path)) ?? ALL_ITEMS[0]
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -155,10 +161,7 @@ export function AppShell() {
                 <SidebarMenu className="gap-1">
                   {group.items.map((item) => {
                     const Icon = item.icon
-                    const isActive =
-                      item.path === '/'
-                        ? location.pathname === '/'
-                        : location.pathname.startsWith(item.path)
+                    const isActive = isNavItemActive(item.path)
 
                     return (
                       <SidebarMenuItem key={item.path}>
@@ -198,7 +201,7 @@ export function AppShell() {
             </div>
             <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
               <span className="truncate text-[14px] font-medium text-foreground">
-                {state.operatorName || 'Set handle'}
+                {state.operatorName || 'Your name'}
               </span>
               <span className="truncate text-[14px] text-muted-foreground">
                 Local browser
@@ -269,21 +272,21 @@ export function AppShell() {
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
         <DialogContent className="border-border bg-popover sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-[20px] font-semibold">Operator handle</DialogTitle>
+            <DialogTitle className="text-[20px] font-semibold">Your name</DialogTitle>
             <DialogDescription className="text-[14px]">
-              Shown on your local leaderboard entries. Stored only in this browser.
+              Shown on your local progress summary. Stored only in this browser.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={saveProfile} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="operator-handle-input" className="text-[14px]">
-                Handle
+                Name (optional)
               </Label>
               <Input
                 id="operator-handle-input"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                placeholder="e.g., cipher_analyst"
+                placeholder="Your name"
                 maxLength={32}
                 autoFocus
               />
