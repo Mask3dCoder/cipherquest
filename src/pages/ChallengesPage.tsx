@@ -33,6 +33,7 @@ import {
   getChallengesByDifficulty,
   type Difficulty,
 } from '@/data/challenges'
+import { buildWrongAnswerFeedback } from '@/lib/challengeFeedback'
 import { getUtf8ByteLength } from '@/lib/crypto'
 import { cn } from '@/lib/utils'
 
@@ -120,25 +121,10 @@ export function ChallengesPage() {
       toast.success(alreadySolved ? 'Verified' : `Solved ${meta.label} Level ${challenge.level}`)
     } else {
       recordChallengeAttempt(challenge.id, false)
-      const hints: string[] = []
-      if (cleanedUser.length !== expected.length) {
-        hints.push(`Expected ${expected.length} characters (you entered ${cleanedUser.length}).`)
-      }
-      if (cleanedUser.includes('  ')) {
-        hints.push('Remove extra consecutive spaces.')
-      }
-      const userWords = cleanedUser.split(/\s+/).length
-      const expectedWords = expected.split(/\s+/).length
-      if (userWords !== expectedWords) {
-        hints.push(`Check word boundaries: expected ${expectedWords} word(s).`)
-      }
-      if (hints.length === 0) {
-        hints.push('Length and word count match — double-check your shifts or character lookup.')
-      }
       setFeedback({
         type: 'error',
         title: 'Incorrect plaintext',
-        detail: hints.join(' '),
+        detail: buildWrongAnswerFeedback(challenge, cleanedUser),
       })
     }
   }
@@ -152,6 +138,10 @@ export function ChallengesPage() {
     setLabHandoff({
       algorithm: challenge.labAlgorithm ?? 'caesar',
       text: challenge.encryptedMessage,
+      challengeId: challenge.id,
+      challengeDifficulty: challenge.difficulty,
+      challengeLevel: challenge.level,
+      challengeTitle: challenge.title,
     })
     navigate('/decrypt')
   }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
+  ArrowLeftIcon,
   CheckIcon,
   EyeIcon,
   EyeOffIcon,
@@ -25,6 +27,8 @@ import { AlgorithmSelect } from '@/components/lab/AlgorithmSelect'
 import { CopyButton } from '@/components/shared/CopyButton'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { useApp } from '@/context/AppContext'
+import { DIFFICULTY_META } from '@/data/challenges'
+import { matchesChallengeCiphertext, shouldChargeLabHint } from '@/lib/labSession'
 import {
   ALGORITHM_MAP,
   aesGcmDecrypt,
@@ -46,7 +50,15 @@ import {
 import { cn } from '@/lib/utils'
 
 export function DecryptionLabPage() {
-  const { state, consumeLabHandoff } = useApp()
+  const navigate = useNavigate()
+  const {
+    state,
+    consumeLabHandoff,
+    activeLabChallenge,
+    markHintUsed,
+    setActiveDifficulty,
+    setCurrentLevel,
+  } = useApp()
 
   const [algorithm, setAlgorithm] = useState<AlgorithmId>('aes-256-gcm')
   const [ciphertext, setCiphertext] = useState('')
@@ -63,12 +75,39 @@ export function DecryptionLabPage() {
 
   useEffect(() => {
     const handoff = consumeLabHandoff()
-    if (handoff?.algorithm) setAlgorithm(handoff.algorithm)
-    if (handoff?.text) setCiphertext(handoff.text)
+    if (handoff) {
+      if (handoff.algorithm) setAlgorithm(handoff.algorithm)
+      if (handoff.text) setCiphertext(handoff.text)
+      if (handoff.challengeId) {
+        setCaesarShift('')
+        setVigenereKey('')
+        setColumns('')
+      }
+      return
+    }
+    if (activeLabChallenge) {
+      setAlgorithm(activeLabChallenge.algorithm)
+      setCiphertext(activeLabChallenge.ciphertext)
+      setCaesarShift('')
+      setVigenereKey('')
+      setColumns('')
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const meta = ALGORITHM_MAP[algorithm]
+  const isSourceSolved = activeLabChallenge
+    ? state.completedIds.includes(activeLabChallenge.id)
+    : false
+  const isSourceHintUsed = activeLabChallenge
+    ? state.hintUsedIds.includes(activeLabChallenge.id)
+    : false
+  const ciphertextMatchesChallenge = activeLabChallenge
+    ? matchesChallengeCiphertext(ciphertext, activeLabChallenge.ciphertext)
+    : false
+  const willChargeHint = Boolean(
+    activeLabChallenge && !isSourceSolved && !isSourceHintUsed && ciphertextMatchesChallenge,
+  )
 
   const handleDecrypt = async () => {
     setError(null)
@@ -131,7 +170,19 @@ export function DecryptionLabPage() {
       }
       setOutput(result)
       setVerified(true)
-      toast.success(meta.group === 'encoding' ? 'Decoded' : 'Decryption verified')
+      const hintCheck = shouldChargeLabHint({
+        session: activeLabChallenge,
+        inputCiphertext: ciphertext,
+        producedOutput: result.length > 0,
+        completedIds: state.completedIds,
+        hintUsedIds: state.hintUsedIds,
+      })
+      if (hintCheck.charge && hintCheck.challengeId) {
+        markHintUsed(hintCheck.challengeId)
+        toast.info('Lab output used — counted as a hint (−20% points)')
+      } else {
+        toast.success(meta.group === 'encoding' ? 'Decoded' : 'Decryption verified')
+      }
     } catch (err) {
       setOutput('')
       setVerified(false)
@@ -147,7 +198,26 @@ export function DecryptionLabPage() {
       setError('Enter Caesar ciphertext first to inspect all 25 shifts.')
       return
     }
-    setBruteResults(caesarBruteForce(ciphertext))
+    const candidates = caesarBruteForce(ciphertext)
+    setBruteResults(candidates)
+    const hintCheck = shouldChargeLabHint({
+      session: activeLabChallenge,
+      inputCiphertext: ciphertext,
+      producedOutput: candidates.length > 0,
+      completedIds: state.completedIds,
+      hintUsedIds: state.hintUsedIds,
+    })
+    if (hintCheck.charge && hintCheck.challengeId) {
+      markHintUsed(hintCheck.challengeId)
+      toast.info('Brute force used — counted as a hint (−20% points)')
+    }
+  }
+
+  const handleBackToChallenge = () => {
+    if (!activeLabChallenge) return
+    setActiveDifficulty(activeLabChallenge.difficulty)
+    setCurrentLevel(activeLabChallenge.difficulty, activeLabChallenge.level - 1)
+    navigate('/challenges')
   }
 
   const handleClear = () => {
@@ -164,6 +234,34 @@ export function DecryptionLabPage() {
         title="Decryption Lab"
         description="Decrypt and authenticate AES-256-GCM payloads, reverse classical ciphers, inspect all 25 Caesar shifts, or decode public encodings."
       />
+
+      {activeLabChallenge && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-signal-amber bg-signal-amber/5 px-4 py-3 text-[13px]">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium text-foreground">
+              From {DIFFICULTY_META[activeLabChallenge.difficulty].label} Level{' '}
+              {activeLabChallenge.level}: {activeLabChallenge.title}
+            </span>
+            <span className="text-muted-foreground">
+              {isSourceSolved
+                ? 'Challenge already solved — using the lab will not change your score.'
+                : isSourceHintUsed
+                  ? 'Hint penalty (−20% points) applied for this challenge.'
+                  : 'Decrypting, decoding, or brute-forcing this ciphertext counts as a hint (−20% points, charged once).'}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleBackToChallenge}
+            className="h-8 shrink-0"
+          >
+            <ArrowLeftIcon data-icon="inline-start" />
+            Back to challenge
+          </Button>
+        </div>
+      )}
 
       {/* Unified Split-Pane Verification Instrument */}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -190,11 +288,16 @@ export function DecryptionLabPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={handleClear} className="h-8 text-muted-foreground hover:text-foreground">
               <Trash2Icon data-icon="inline-start" />
               Clear
             </Button>
+            {willChargeHint && (
+              <span className="text-[12px] text-signal-amber" data-testid="decrypt-hint-warning">
+                Counts as hint (−20%)
+              </span>
+            )}
             <Button onClick={handleDecrypt} disabled={isWorking} size="sm" className="h-8 px-4">
               <UnlockIcon data-icon="inline-start" />
               {isWorking ? 'Verifying...' : meta.group === 'encoding' ? 'Decode' : 'Decrypt'}
@@ -243,12 +346,18 @@ export function DecryptionLabPage() {
                 max={25}
                 value={caesarShift}
                 onChange={(e) => setCaesarShift(e.target.value)}
+                placeholder="1–25"
                 className="h-8 w-20 bg-background font-mono text-[12px]"
               />
               <Button type="button" variant="outline" size="xs" onClick={handleBruteForce} className="h-7">
                 <ScanSearchIcon data-icon="inline-start" />
                 Brute-force 25 shifts
               </Button>
+              {willChargeHint && (
+                <span className="text-[12px] text-signal-amber" data-testid="bruteforce-hint-warning">
+                  Counts as hint (−20%)
+                </span>
+              )}
             </div>
           )}
 

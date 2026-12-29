@@ -3,6 +3,8 @@ import {
   EMPTY_STATE,
   MAX_BACKUP_BYTES,
   STORAGE_KEY,
+  computeScore,
+  hasSavedProgress,
   loadPersistedState,
   parseBackupJson,
   recomputeOperatorLeaderboardEntry,
@@ -126,5 +128,54 @@ describe('storage migration & backup reliability', () => {
       { total: 2, correct: 2 },
     )
     expect(cleared).toHaveLength(0)
+  })
+
+  it('reports saved progress accurately for greeting state', () => {
+    expect(hasSavedProgress(EMPTY_STATE)).toBe(false)
+    expect(hasSavedProgress({ ...EMPTY_STATE, operatorName: 'elliot' })).toBe(false)
+    expect(hasSavedProgress({ ...EMPTY_STATE, completedIds: ['beginner-1'] })).toBe(true)
+    expect(hasSavedProgress({ ...EMPTY_STATE, hintUsedIds: ['beginner-1'] })).toBe(true)
+    expect(hasSavedProgress({ ...EMPTY_STATE, attempts: { total: 1, correct: 0 } })).toBe(true)
+    expect(
+      hasSavedProgress({
+        ...EMPTY_STATE,
+        activityLog: [
+          {
+            id: 'a1',
+            challengeId: 'beginner-1',
+            difficulty: 'beginner',
+            level: 1,
+            title: 'First Intercept',
+            cipherType: 'Caesar',
+            timestamp: '2026-01-01T00:00:00.000Z',
+            usedHint: false,
+            points: 100,
+          },
+        ],
+      }),
+    ).toBe(true)
+    expect(
+      hasSavedProgress({
+        ...EMPTY_STATE,
+        leaderboard: [
+          {
+            id: 'op-elliot',
+            name: 'elliot',
+            solvedCount: 1,
+            score: 100,
+            highestDifficulty: 'beginner',
+            highestLevel: 1,
+            accuracy: 100,
+            achievements: ['First Crack'],
+            lastActive: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      }),
+    ).toBe(true)
+  })
+
+  it('applies -20% hint penalty in computeScore', () => {
+    expect(computeScore(['beginner-1'], [])).toBe(100)
+    expect(computeScore(['beginner-1'], ['beginner-1'])).toBe(80)
   })
 })

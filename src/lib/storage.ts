@@ -323,6 +323,16 @@ export function recomputeOperatorLeaderboardEntry(
   return next
 }
 
+export function hasSavedProgress(state: PersistedState): boolean {
+  return (
+    state.completedIds.length > 0 ||
+    state.hintUsedIds.length > 0 ||
+    state.attempts.total > 0 ||
+    state.activityLog.length > 0 ||
+    state.leaderboard.length > 0
+  )
+}
+
 export function loadPersistedState(storage: StorageLike): PersistedState {
   try {
     const rawV2 = storage.getItem(STORAGE_KEY)

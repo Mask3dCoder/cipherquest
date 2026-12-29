@@ -14,6 +14,7 @@ import {
   DIFFICULTY_META,
   getChallengesByDifficulty,
 } from '@/data/challenges'
+import { hasSavedProgress } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 
 const DIRECTORY_LINKS = [
@@ -63,6 +64,7 @@ export function OverviewPage() {
   const completedSet = new Set(state.completedIds)
   const totalChallenges = CHALLENGES.length
   const totalSolved = state.completedIds.length
+  const returningVisitor = hasSavedProgress(state)
 
   const handleSaveName = (event: React.FormEvent) => {
     event.preventDefault()
@@ -80,7 +82,7 @@ export function OverviewPage() {
         <section className="flex flex-col gap-5">
           <div className="flex flex-col gap-2.5">
             <h1 className="text-[32px] font-medium leading-[1.15] tracking-[-0.035em] text-foreground sm:text-[40px]">
-              Welcome back to CipherQuest.
+              {returningVisitor ? 'Welcome back to CipherQuest.' : 'Welcome to CipherQuest.'}
             </h1>
             <p className="max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground">
               Explore the hidden language of information. Crack classical intercepts, run real Web Crypto encryption, and study how modern secrecy works.
