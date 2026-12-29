@@ -4,6 +4,7 @@ import {
   AlertCircleIcon,
   AlertTriangleIcon,
   ArrowRightIcon,
+  CheckIcon,
   EyeIcon,
   EyeOffIcon,
   LockIcon,
@@ -48,6 +49,7 @@ export function EncryptionLabPage() {
   const [algorithm, setAlgorithm] = useState<AlgorithmId>('aes-256-gcm')
   const [plaintext, setPlaintext] = useState('')
   const [aesKey, setAesKey] = useState('')
+  const [keyGenerated, setKeyGenerated] = useState(false)
   const [showKey, setShowKey] = useState(false)
   const [caesarShift, setCaesarShift] = useState('3')
   const [vigenereKey, setVigenereKey] = useState('KEY')
@@ -87,10 +89,10 @@ export function EncryptionLabPage() {
     try {
       const key = await generateAes256Key()
       setAesKey(key)
+      setKeyGenerated(true)
       setShowKey(true)
       setKeyError(null)
       markStale()
-      toast.success('256-bit key generated locally')
     } catch (err) {
       setKeyError(err instanceof Error ? err.message : 'Unable to generate key.')
     }
@@ -196,6 +198,7 @@ export function EncryptionLabPage() {
     setOutput('')
     setIsOutputStale(false)
     setAesMeta(null)
+    setKeyGenerated(false)
     setKeyError(null)
     setMessageError(null)
   }
@@ -217,17 +220,17 @@ export function EncryptionLabPage() {
         : 'Classical cipher for learning only. Do not use for private data.'
 
   return (
-    <div className="flex flex-col gap-6 animate-cq-enter">
+    <div className="flex flex-col gap-4 animate-cq-enter">
       <PageHeader
         title="Encryption Lab"
-        description="Follow the steps below to encrypt or encode text right in this browser. Keys never leave this tab."
+        description="Encrypt or encode text in this browser. Keys never leave this tab."
       />
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
         {/* Left: Guided 1 → 2 → 3 → 4 Steps */}
-        <div className="flex min-w-0 flex-col gap-5 lg:col-span-6">
+        <div className="flex min-w-0 flex-col gap-3.5 lg:col-span-6">
           {/* Step 1: Choose method */}
-          <section className="flex flex-col gap-2 border-b border-border pb-4">
+          <section className="flex flex-col gap-2 border-b border-border pb-3">
             <Label htmlFor="enc-algorithm" className="text-[16px] font-semibold text-foreground">
               1. Choose method
             </Label>
@@ -239,13 +242,14 @@ export function EncryptionLabPage() {
                 setOutput('')
                 setIsOutputStale(false)
                 setAesMeta(null)
+                setKeyGenerated(false)
                 setKeyError(null)
                 setMessageError(null)
               }}
             />
             <p
               className={cn(
-                'inline-flex items-start gap-2 text-[14px] leading-[1.5]',
+                'inline-flex items-start gap-2 text-[14px] leading-[1.45]',
                 meta.group === 'modern' ? 'text-solved' : 'text-hint',
               )}
             >
@@ -259,7 +263,7 @@ export function EncryptionLabPage() {
           </section>
 
           {/* Step 2: Key */}
-          <section className="flex flex-col gap-2 border-b border-border pb-4">
+          <section className="flex flex-col gap-2 border-b border-border pb-3">
             <span className="text-[16px] font-semibold text-foreground">2. Key</span>
 
             {meta.keyType === 'aes-key' && (
@@ -272,6 +276,7 @@ export function EncryptionLabPage() {
                       value={aesKey}
                       onChange={(e) => {
                         setAesKey(e.target.value)
+                        setKeyGenerated(false)
                         setKeyError(null)
                         markStale()
                       }}
@@ -298,9 +303,21 @@ export function EncryptionLabPage() {
                     Generate key
                   </Button>
                 </div>
-                <p id="enc-key-note" className="text-[14px] text-hint">
-                  Save this key outside the browser. A lost key cannot be recovered.
-                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <p id="enc-key-note" className="text-[14px] text-hint">
+                    Save this key outside the browser. A lost key cannot be recovered.
+                  </p>
+                  {keyGenerated && (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="inline-flex items-center gap-1.5 text-[14px] font-medium text-solved"
+                    >
+                      <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+                      256-bit key generated
+                    </span>
+                  )}
+                </div>
               </>
             )}
 
@@ -404,7 +421,7 @@ export function EncryptionLabPage() {
               placeholder="Enter text to encrypt or encode..."
               aria-invalid={Boolean(messageError)}
               aria-describedby={messageError ? 'enc-message-error' : undefined}
-              className="min-h-[96px] max-h-[140px] resize-y font-mono text-[15px] lg:min-h-[160px] lg:max-h-none"
+              className="min-h-[88px] max-h-[132px] resize-y font-mono text-[15px] lg:min-h-[112px] lg:max-h-[160px]"
             />
             {messageError && (
               <p id="enc-message-error" role="alert" className="inline-flex items-start gap-2 text-[14px] text-error">
@@ -429,20 +446,24 @@ export function EncryptionLabPage() {
         </div>
 
         {/* Right: Output Pane */}
-        <section className="flex min-w-0 flex-col gap-3 rounded-[6px] border border-border bg-surface p-4 lg:col-span-6 lg:p-6">
+        <section className="flex min-w-0 flex-col gap-3 rounded-[6px] border border-border bg-surface p-4 lg:col-span-6 lg:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h2 className="text-[20px] font-semibold text-foreground">
               {meta.group === 'encoding' ? 'Encoded message' : 'Encrypted message'}
             </h2>
             {isOutputStale && (
-              <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint">
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint"
+              >
                 <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
                 Out of date — run again
               </span>
             )}
           </div>
 
-          <div className="flex min-h-[120px] flex-1 flex-col justify-between gap-4 lg:min-h-[240px]">
+          <div className="flex min-h-[120px] flex-1 flex-col justify-between gap-4 lg:min-h-[180px]">
             {output ? (
               <p
                 className={cn(

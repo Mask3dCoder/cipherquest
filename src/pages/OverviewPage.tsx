@@ -94,7 +94,7 @@ export function OverviewPage() {
               Welcome to CipherQuest.
             </h1>
             <p className="max-w-[62ch] text-[16px] leading-[1.6] text-muted-foreground">
-              Crack 50 classical ciphers by hand, test real browser encryption, and learn how modern secrecy works — all offline in this browser.
+              Solve 50 cipher and encoding puzzles, try real browser encryption, and learn how modern secrecy works.
             </p>
           </div>
 
