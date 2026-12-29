@@ -297,18 +297,15 @@ export function DecryptionLabPage() {
               <Trash2Icon data-icon="inline-start" />
               Clear
             </Button>
-            {willChargeHint && (
-              <span
-                className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint"
-                data-testid="decrypt-hint-warning"
-              >
-                <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
-                Counts as hint (−20%)
-              </span>
-            )}
             <Button onClick={handleDecrypt} disabled={isWorking} aria-busy={isWorking} size="default">
               <UnlockIcon data-icon="inline-start" />
-              {isWorking ? 'Verifying...' : meta.group === 'encoding' ? 'Decode' : 'Decrypt'}
+              {isWorking
+                ? 'Verifying...'
+                : willChargeHint
+                  ? `${meta.group === 'encoding' ? 'Decode' : 'Decrypt'} (−20%)`
+                  : meta.group === 'encoding'
+                    ? 'Decode'
+                    : 'Decrypt'}
             </Button>
           </div>
         </div>
@@ -358,17 +355,8 @@ export function DecryptionLabPage() {
               />
               <Button type="button" variant="outline" size="sm" onClick={handleBruteForce}>
                 <ScanSearchIcon data-icon="inline-start" />
-                Brute-force 25 shifts
+                {willChargeHint ? 'Brute-force 25 shifts (−20%)' : 'Brute-force 25 shifts'}
               </Button>
-              {willChargeHint && (
-                <span
-                  className="inline-flex items-center gap-1.5 text-[14px] font-medium text-hint"
-                  data-testid="bruteforce-hint-warning"
-                >
-                  <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
-                  Counts as hint (−20%)
-                </span>
-              )}
             </div>
           )}
 

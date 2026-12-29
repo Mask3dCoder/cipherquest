@@ -19,7 +19,7 @@ export function CipherTape({ ciphertext, solved = false, label, className }: Cip
 
   return (
     <figure className={cn('cipher-tape w-full overflow-hidden', className)} aria-label={label ?? 'Intercepted ciphertext'}>
-      <div className="flex flex-col gap-3 px-4 py-6 sm:px-8 sm:py-8">
+      <div className="flex flex-col gap-2 px-4 py-3.5 sm:px-6 sm:py-5">
         <p
           data-testid="cipher-tape-text"
           className={cn(

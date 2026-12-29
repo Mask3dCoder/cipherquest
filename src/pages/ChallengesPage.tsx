@@ -27,7 +27,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CipherTape } from '@/components/shared/CipherTape'
 import { CopyButton } from '@/components/shared/CopyButton'
-import { PageHeader } from '@/components/shared/PageHeader'
 import { useApp } from '@/context/AppContext'
 import {
   DIFFICULTIES,
@@ -149,41 +148,15 @@ export function ChallengesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 animate-cq-enter">
-      <PageHeader
-        title="Challenges"
-        description="50 verified intercepts across four tiers. Select a level, inspect the paper tape, and submit the decoded plaintext."
-        actions={
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-error">
-                <RotateCcwIcon data-icon="inline-start" />
-                Reset {meta.label}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="border-border bg-popover">
-              <AlertDialogHeader>
-                <AlertDialogTitle>Reset {meta.label} progress?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Clears all solved checkmarks and activity entries for the {meta.label} tier in this browser.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => {
-                    resetDifficultyProgress(activeDifficulty)
-                    toast.success(`${meta.label} progress reset`)
-                  }}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                >
-                  Reset tier
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        }
-      />
+    <div className="flex flex-col gap-4 animate-cq-enter sm:gap-5">
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="text-[20px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground sm:text-[24px]">
+          Challenges
+        </h1>
+        <span className="text-[14px] text-muted-foreground tabular-nums">
+          {tierSolvedCount} of {tierChallenges.length} solved
+        </span>
+      </div>
 
       {/* Underline Difficulty Tabs */}
       <div
@@ -460,43 +433,75 @@ export function ChallengesPage() {
             )}
           </div>
 
-          {/* Prev / Next Navigation */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={levelIdx === 0}
-                aria-describedby={levelIdx === 0 ? 'prev-disabled-note' : undefined}
-                onClick={() => goToLevel(levelIdx - 1)}
-              >
-                <ArrowLeftIcon data-icon="inline-start" />
-                Previous
-              </Button>
-              {levelIdx === 0 && (
-                <span id="prev-disabled-note" className="text-[14px] text-muted-foreground">
-                  First level in tier
-                </span>
-              )}
+          {/* Prev / Next Navigation & Reset */}
+          <div className="flex flex-col gap-3 border-t border-border pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={levelIdx === 0}
+                  aria-describedby={levelIdx === 0 ? 'prev-disabled-note' : undefined}
+                  onClick={() => goToLevel(levelIdx - 1)}
+                >
+                  <ArrowLeftIcon data-icon="inline-start" />
+                  Previous
+                </Button>
+                {levelIdx === 0 && (
+                  <span id="prev-disabled-note" className="text-[14px] text-muted-foreground">
+                    First level in tier
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                {levelIdx >= tierChallenges.length - 1 && (
+                  <span id="next-disabled-note" className="text-[14px] text-muted-foreground">
+                    Final level in tier
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={levelIdx >= tierChallenges.length - 1}
+                  aria-describedby={levelIdx >= tierChallenges.length - 1 ? 'next-disabled-note' : undefined}
+                  onClick={() => goToLevel(levelIdx + 1)}
+                >
+                  Next level
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              {levelIdx >= tierChallenges.length - 1 && (
-                <span id="next-disabled-note" className="text-[14px] text-muted-foreground">
-                  Final level in tier
-                </span>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={levelIdx >= tierChallenges.length - 1}
-                aria-describedby={levelIdx >= tierChallenges.length - 1 ? 'next-disabled-note' : undefined}
-                onClick={() => goToLevel(levelIdx + 1)}
-              >
-                Next level
-                <ArrowRightIcon data-icon="inline-end" />
-              </Button>
+            <div className="flex justify-start">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-error">
+                    <RotateCcwIcon data-icon="inline-start" />
+                    Reset {meta.label}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="border-border bg-popover">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Reset {meta.label} progress?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Clears all solved checkmarks and activity entries for the {meta.label} tier in this browser.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        resetDifficultyProgress(activeDifficulty)
+                        toast.success(`${meta.label} progress reset`)
+                      }}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                      Reset tier
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </div>
         </section>

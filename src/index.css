@@ -168,20 +168,20 @@
 .cipher-tape::after {
   content: "";
   display: block;
-  height: 12px;
+  height: 8px;
   background-color: var(--tape);
-  background-image: radial-gradient(circle, var(--canvas) 2.5px, transparent 3px);
-  background-size: 16px 12px;
-  background-position: 8px center;
+  background-image: radial-gradient(circle, rgba(20, 26, 38, 0.24) 1.5px, transparent 2px);
+  background-size: 12px 8px;
+  background-position: 6px center;
   background-repeat: repeat-x;
 }
 
 .cipher-tape::before {
-  border-bottom: 1px solid rgba(20, 26, 38, 0.14);
+  border-bottom: 1px solid rgba(20, 26, 38, 0.08);
 }
 
 .cipher-tape::after {
-  border-top: 1px solid rgba(20, 26, 38, 0.14);
+  border-top: 1px solid rgba(20, 26, 38, 0.08);
 }
 
 .tabular-nums {
